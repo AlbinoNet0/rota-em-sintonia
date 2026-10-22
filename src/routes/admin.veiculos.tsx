@@ -26,12 +26,12 @@ function Page() {
   const { state, upsertVehicle } = useStore();
   const [q, setQ] = useState("");
   const [form, setForm] = useState<Form | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<{ plate?: string; model?: string }>({});
   const list = state.vehicles.filter((v) => (v.plate + v.model).toLowerCase().includes(q.toLowerCase()));
 
   const save = () => {
     if (!form) return;
-    const e: Record<string, string> = {};
+    const e: { plate?: string; model?: string } = {};
     if (!/^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/.test(form.plate.trim())) e.plate = "Placa inválida. Ex.: ABC-1D23";
     else if (state.vehicles.some((v) => v.plate === form.plate.trim() && v.id !== form.id)) e.plate = "Placa já cadastrada.";
     if (!form.model.trim()) e.model = "Informe o modelo.";

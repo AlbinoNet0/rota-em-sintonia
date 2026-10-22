@@ -11,13 +11,13 @@ export interface Point { id: string; name: string; address: string }
 export type RouteStatus = "rascunho" | "disponivel" | "atribuida" | "em_andamento" | "finalizada" | "incompleta";
 export interface Route {
   id: string; code: string; name: string; points: Point[]; status: RouteStatus;
-  collaboratorId?: string; vehicleId?: string; startedAt?: string; finishedAt?: string; version: number;
+  collaboratorId?: string | undefined; vehicleId?: string | undefined; startedAt?: string; finishedAt?: string; version: number;
 }
 export type SyncState = "local" | "enviado" | "confirmado" | "falha";
 export type EventType = "inicio" | "marcador" | "ocorrencia" | "localizacao" | "finalizacao";
 export interface OpEvent {
   id: string; routeId: string; collaboratorId: string; type: EventType; pointId?: string; note?: string;
-  category?: string; coords?: { lat: number; lng: number; acc: number }; createdAt: string; sync: SyncState; confirmedAt?: string;
+  category?: string; coords?: { lat: number; lng: number; acc: number }; createdAt: string; sync: SyncState; confirmedAt?: string | undefined;
 }
 export type ChangeStatus = "criada" | "transmitida" | "recebida" | "aplicada" | "recusada" | "expirada";
 export interface ChangeRequest {

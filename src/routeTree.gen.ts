@@ -11,9 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as MobileRouteImport } from './routes/mobile'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminColaboradoresRouteImport } from './routes/admin.colaboradores'
+import { Route as AdminRelatoriosRouteImport } from './routes/admin.relatorios'
 import { Route as AdminVeiculosRouteImport } from './routes/admin.veiculos'
+import { Route as AdminRotasIndexRouteImport } from './routes/admin.rotas.index'
+import { Route as AdminRotasIdRouteImport } from './routes/admin.rotas.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -23,6 +27,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MobileRoute = MobileRouteImport.update({
+  id: '/mobile',
+  path: '/mobile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -35,51 +44,99 @@ const AdminColaboradoresRoute = AdminColaboradoresRouteImport.update({
   path: '/colaboradores',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminRelatoriosRoute = AdminRelatoriosRouteImport.update({
+  id: '/relatorios',
+  path: '/relatorios',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminVeiculosRoute = AdminVeiculosRouteImport.update({
   id: '/veiculos',
   path: '/veiculos',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRotasIndexRoute = AdminRotasIndexRouteImport.update({
+  id: '/rotas/',
+  path: '/rotas/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRotasIdRoute = AdminRotasIdRouteImport.update({
+  id: '/rotas/$id',
+  path: '/rotas/$id',
   getParentRoute: () => AdminRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/mobile': typeof MobileRoute
   '/admin/colaboradores': typeof AdminColaboradoresRoute
+  '/admin/relatorios': typeof AdminRelatoriosRoute
   '/admin/veiculos': typeof AdminVeiculosRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/rotas/$id': typeof AdminRotasIdRoute
+  '/admin/rotas/': typeof AdminRotasIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/mobile': typeof MobileRoute
   '/admin/colaboradores': typeof AdminColaboradoresRoute
+  '/admin/relatorios': typeof AdminRelatoriosRoute
   '/admin/veiculos': typeof AdminVeiculosRoute
   '/admin': typeof AdminIndexRoute
+  '/admin/rotas/$id': typeof AdminRotasIdRoute
+  '/admin/rotas': typeof AdminRotasIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/mobile': typeof MobileRoute
   '/admin/colaboradores': typeof AdminColaboradoresRoute
+  '/admin/relatorios': typeof AdminRelatoriosRoute
   '/admin/veiculos': typeof AdminVeiculosRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/rotas/$id': typeof AdminRotasIdRoute
+  '/admin/rotas/': typeof AdminRotasIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/admin' | '/admin/colaboradores' | '/admin/veiculos' | '/admin/'
+    | '/'
+    | '/admin'
+    | '/mobile'
+    | '/admin/colaboradores'
+    | '/admin/relatorios'
+    | '/admin/veiculos'
+    | '/admin/'
+    | '/admin/rotas/$id'
+    | '/admin/rotas/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin/colaboradores' | '/admin/veiculos' | '/admin'
+  to:
+    | '/'
+    | '/mobile'
+    | '/admin/colaboradores'
+    | '/admin/relatorios'
+    | '/admin/veiculos'
+    | '/admin'
+    | '/admin/rotas/$id'
+    | '/admin/rotas'
   id:
     | '__root__'
     | '/'
     | '/admin'
+    | '/mobile'
     | '/admin/colaboradores'
+    | '/admin/relatorios'
     | '/admin/veiculos'
     | '/admin/'
+    | '/admin/rotas/$id'
+    | '/admin/rotas/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
+  MobileRoute: typeof MobileRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -98,6 +155,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mobile': {
+      id: '/mobile'
+      path: '/mobile'
+      fullPath: '/mobile'
+      preLoaderRoute: typeof MobileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/': {
       id: '/admin/'
       path: '/'
@@ -112,6 +176,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminColaboradoresRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/relatorios': {
+      id: '/admin/relatorios'
+      path: '/relatorios'
+      fullPath: '/admin/relatorios'
+      preLoaderRoute: typeof AdminRelatoriosRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/veiculos': {
       id: '/admin/veiculos'
       path: '/veiculos'
@@ -119,19 +190,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminVeiculosRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/rotas/': {
+      id: '/admin/rotas/'
+      path: '/rotas'
+      fullPath: '/admin/rotas/'
+      preLoaderRoute: typeof AdminRotasIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/rotas/$id': {
+      id: '/admin/rotas/$id'
+      path: '/rotas/$id'
+      fullPath: '/admin/rotas/$id'
+      preLoaderRoute: typeof AdminRotasIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
 interface AdminRouteChildren {
   AdminColaboradoresRoute: typeof AdminColaboradoresRoute
+  AdminRelatoriosRoute: typeof AdminRelatoriosRoute
   AdminVeiculosRoute: typeof AdminVeiculosRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminRotasIdRoute: typeof AdminRotasIdRoute
+  AdminRotasIndexRoute: typeof AdminRotasIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminColaboradoresRoute: AdminColaboradoresRoute,
+  AdminRelatoriosRoute: AdminRelatoriosRoute,
   AdminVeiculosRoute: AdminVeiculosRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminRotasIdRoute: AdminRotasIdRoute,
+  AdminRotasIndexRoute: AdminRotasIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
@@ -139,6 +230,7 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
+  MobileRoute: MobileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
