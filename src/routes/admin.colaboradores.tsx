@@ -27,7 +27,7 @@ function Page() {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"todos" | CollabStatus>("todos");
   const [form, setForm] = useState<Form | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<{ name?: string; matricula?: string }>({});
   const [confirmDel, setConfirmDel] = useState<Collaborator | null>(null);
 
   const list = state.collaborators.filter((c) => (filter === "todos" || c.status === filter) && (c.name + c.matricula).toLowerCase().includes(q.toLowerCase()));
@@ -35,7 +35,7 @@ function Page() {
 
   const save = () => {
     if (!form) return;
-    const e: Record<string, string> = {};
+    const e: { name?: string; matricula?: string } = {};
     if (form.name.trim().length < 3) e.name = "Informe o nome completo (mín. 3 caracteres).";
     if (!/^[A-Z]{2}-\d{3,5}$/.test(form.matricula.trim())) e.matricula = "Use o formato XX-0000, por exemplo OP-1100.";
     else if (state.collaborators.some((c) => c.matricula === form.matricula.trim() && c.id !== form.id)) e.matricula = "Matrícula já cadastrada.";
