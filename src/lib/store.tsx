@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { canFinalize, canRecordEvent, canRespondChange, hasCollaboratorHistory } from "./operation-rules";
 
 // Dados demonstrativos compartilhados entre /admin e /mobile.
 // Estrutura pensada para ser substituída futuramente por chamadas à API REST central.
@@ -25,7 +26,7 @@ export interface ChangeRequest {
   status: ChangeStatus; history: { status: ChangeStatus; at: string }[]; seenByDevice?: boolean;
 }
 export type LocationPerm = "nao_solicitada" | "concedida" | "negada" | "indisponivel";
-export interface MobileState { online: boolean; collaboratorId?: string; locationPerm: LocationPerm; lastRefreshAt?: string }
+export interface MobileState { online: boolean; collaboratorId?: string | undefined; locationPerm: LocationPerm; lastRefreshAt?: string; loadedRoutes?: Route[]; simulateFailure?: boolean }
 
 export interface AppState {
   collaborators: Collaborator[]; vehicles: Vehicle[]; routes: Route[]; events: OpEvent[]; changes: ChangeRequest[]; mobile: MobileState;
@@ -96,7 +97,9 @@ interface Ctx {
   expireChange: (id: string) => void;
   respondChange: (id: string, accept: boolean) => void;
   setMobile: (m: Partial<MobileState>) => void;
-  addEvent: (e: Omit<OpEvent, "id" | "createdAt" | "sync">) => void;
+  loginMobile: (collaboratorId: string) => boolean;
+  refreshMobile: () => boolean;
+  addEvent: (e: Omit<OpEvent, "id" | "createdAt" | "sync">) => boolean;
   syncPending: () => Promise<{ ok: number; fail: number }>;
   finalizeRoute: (routeId: string) => Promise<boolean>;
   reset: () => void;
@@ -108,6 +111,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState>(seed);
   const [hydrated, setHydrated] = useState(false);
   const ref = useRef(state);
+  const syncing = useRef(false);
+  const finalizing = useRef(false);
   ref.current = state;
 
   useEffect(() => {
@@ -122,20 +127,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => { if (hydrated) localStorage.setItem(KEY, JSON.stringify(state)); }, [state, hydrated]);
 
-  const upd = useCallback((fn: (s: AppState) => AppState) => setState((s) => fn(s)), []);
+  const upd = useCallback((fn: (s: AppState) => AppState) => {
+    const next = fn(ref.current);
+    ref.current = next;
+    setState(next);
+  }, []);
 
   // Dispositivo online recebe solicitações transmitidas
   useEffect(() => {
     if (!state.mobile.online) return;
-    const pending = state.changes.filter((c) => c.status === "transmitida");
+    const pending = state.changes.filter((c) => c.status === "transmitida" && state.routes.some((r) => r.id === c.routeId && r.collaboratorId === state.mobile.collaboratorId));
     if (!pending.length) return;
     const tm = setTimeout(() => upd((s) => ({
       ...s,
-      changes: s.changes.map((c) => c.status === "transmitida" && s.mobile.online
+      changes: s.changes.map((c) => c.status === "transmitida" && s.mobile.online && s.routes.some((r) => r.id === c.routeId && r.collaboratorId === s.mobile.collaboratorId)
         ? { ...c, status: "recebida", history: [...c.history, { status: "recebida", at: new Date().toISOString() }] } : c),
     })), 1500);
     return () => clearTimeout(tm);
-  }, [state.mobile.online, state.changes, upd]);
+  }, [state.mobile.online, state.mobile.collaboratorId, state.changes, state.routes, upd]);
 
   const ctx: Ctx = {
     state, hydrated,
@@ -143,47 +152,65 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ? { ...s, collaborators: s.collaborators.map((x) => (x.id === c.id ? { ...x, ...c } as Collaborator : x)) }
       : { ...s, collaborators: [...s.collaborators, { ...c, id: "c" + uid(), hasHistory: false }] }),
     toggleCollaborator: (id) => upd((s) => ({ ...s, collaborators: s.collaborators.map((x) => x.id === id ? { ...x, status: x.status === "ativo" ? "inativo" : "ativo" } : x) })),
-    deleteCollaborator: (id) => upd((s) => ({ ...s, collaborators: s.collaborators.filter((x) => x.id !== id) })),
+    deleteCollaborator: (id) => upd((s) => hasCollaboratorHistory(s, id) ? s : ({ ...s, collaborators: s.collaborators.filter((x) => x.id !== id) })),
     upsertVehicle: (v) => upd((s) => v.id
       ? { ...s, vehicles: s.vehicles.map((x) => (x.id === v.id ? { ...x, ...v } as Vehicle : x)) }
       : { ...s, vehicles: [...s.vehicles, { ...v, id: "v" + uid() }] }),
     upsertRoute: (r) => {
       const id = r.id ?? "r" + uid();
       upd((s) => r.id
-        ? { ...s, routes: s.routes.map((x) => (x.id === r.id ? { ...x, ...r, version: x.version + 1 } : x)) }
+        ? { ...s, routes: s.routes.map((x) => (x.id === r.id && !["em_andamento", "finalizada", "incompleta"].includes(x.status) ? { ...x, ...r, version: x.version + 1 } : x)) }
         : { ...s, routes: [...s.routes, { status: "disponivel", version: 1, ...r, id } as Route] });
       return id;
     },
     assignRoute: (routeId, collaboratorId, vehicleId) => upd((s) => ({
       ...s, routes: s.routes.map((r) => r.id === routeId ? { ...r, collaboratorId, vehicleId, status: collaboratorId ? (r.status === "disponivel" || r.status === "rascunho" ? "atribuida" : r.status) : "disponivel" } : r),
     })),
-    createChange: (routeId, description, newPoints) => upd((s) => ({
+    createChange: (routeId, description, newPoints) => upd((s) => !s.routes.some((r) => r.id === routeId && r.status === "em_andamento") || !description.trim() || !newPoints.length || s.changes.some((c) => c.routeId === routeId && ["criada", "transmitida", "recebida"].includes(c.status)) ? s : ({
       ...s, changes: [...s.changes, { id: "ch" + uid(), routeId, description, newPoints, status: "criada", history: [{ status: "criada", at: new Date().toISOString() }] }],
     })),
     transmitChange: (id) => {
+      if (!ref.current.changes.some((c) => c.id === id && c.status === "criada")) return false;
       upd((s) => ({ ...s, changes: s.changes.map((c) => c.id === id ? { ...c, status: "transmitida", history: [...c.history, { status: "transmitida", at: new Date().toISOString() }] } : c) }));
-      return ref.current.mobile.online;
+      return true;
     },
-    expireChange: (id) => upd((s) => ({ ...s, changes: s.changes.map((c) => c.id === id ? { ...c, status: "expirada", history: [...c.history, { status: "expirada", at: new Date().toISOString() }] } : c) })),
+    expireChange: (id) => upd((s) => ({ ...s, changes: s.changes.map((c) => c.id === id && ["criada", "transmitida", "recebida"].includes(c.status) ? { ...c, status: "expirada", history: [...c.history, { status: "expirada", at: new Date().toISOString() }] } : c) })),
     respondChange: (id, accept) => upd((s) => {
       const ch = s.changes.find((c) => c.id === id);
-      if (!ch || !s.mobile.online) return s;
+      if (!ch || !canRespondChange(s, id)) return s;
       const st: ChangeStatus = accept ? "aplicada" : "recusada";
       return {
         ...s,
         changes: s.changes.map((c) => c.id === id ? { ...c, status: st, seenByDevice: true, history: [...c.history, { status: st, at: new Date().toISOString() }] } : c),
         routes: accept ? s.routes.map((r) => r.id === ch.routeId ? { ...r, points: ch.newPoints, version: r.version + 1 } : r) : s.routes,
+        mobile: accept ? { ...s.mobile, loadedRoutes: s.mobile.loadedRoutes?.map((r) => r.id === ch.routeId ? { ...r, points: ch.newPoints, version: r.version + 1 } : r) } : s.mobile,
       };
     }),
     setMobile: (m) => upd((s) => ({ ...s, mobile: { ...s.mobile, ...m } })),
-    addEvent: (e) => upd((s) => ({ ...s, events: [...s.events, { ...e, id: "e" + uid(), createdAt: new Date().toISOString(), sync: "local" }] })),
+    loginMobile: (collaboratorId) => {
+      const s = ref.current;
+      if (!s.mobile.online || !s.collaborators.some((c) => c.id === collaboratorId && c.status === "ativo")) return false;
+      upd((current) => ({ ...current, mobile: { ...current.mobile, collaboratorId, loadedRoutes: current.routes.filter((r) => r.collaboratorId === collaboratorId), lastRefreshAt: new Date().toISOString() } }));
+      return true;
+    },
+    refreshMobile: () => {
+      const s = ref.current;
+      if (!s.mobile.online || !s.mobile.collaboratorId) return false;
+      upd((current) => ({ ...current, mobile: { ...current.mobile, loadedRoutes: current.routes.filter((r) => r.collaboratorId === current.mobile.collaboratorId), lastRefreshAt: new Date().toISOString() } }));
+      return true;
+    },
+    addEvent: (e) => {
+      if (!canRecordEvent(ref.current, e)) return false;
+      upd((s) => ({ ...s, events: [...s.events, { ...e, id: "e" + uid(), createdAt: new Date().toISOString(), sync: "local" }] }));
+      return true;
+    },
     syncPending: async () => {
-      const ids = ref.current.events.filter((e) => e.sync === "local" || e.sync === "falha").map((e) => e.id);
-      if (!ids.length || !ref.current.mobile.online) return { ok: 0, fail: 0 };
+      const ids = ref.current.events.filter((e) => e.collaboratorId === ref.current.mobile.collaboratorId && e.type !== "finalizacao" && (e.sync === "local" || e.sync === "falha" || e.sync === "enviado")).map((e) => e.id);
+      if (syncing.current || !ids.length || !ref.current.mobile.online) return { ok: 0, fail: 0 };
+      syncing.current = true;
       upd((s) => ({ ...s, events: s.events.map((e) => ids.includes(e.id) ? { ...e, sync: "enviado" } : e) }));
       await new Promise((r) => setTimeout(r, 1600));
-      // Resposta demonstrativa: ~1 em 6 falha para ilustrar nova tentativa
-      const results = Object.fromEntries(ids.map((id) => [id, Math.random() > 0.17]));
+      const results = Object.fromEntries(ids.map((id) => [id, ref.current.mobile.online && !ref.current.mobile.simulateFailure]));
       const ok = Object.values(results).filter(Boolean).length;
       upd((s) => {
         const now = new Date().toISOString();
@@ -192,18 +219,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const startOk = events.find((e) => e.routeId === r.id && e.type === "inicio" && e.sync === "confirmado" && ids.includes(e.id));
           return startOk && r.status === "atribuida" ? { ...r, status: "em_andamento" as RouteStatus, startedAt: startOk.createdAt } : r;
         });
-        return { ...s, events, routes };
+        return { ...s, events, routes, mobile: { ...s.mobile, loadedRoutes: s.mobile.loadedRoutes?.map((r) => routes.find((item) => item.id === r.id) ?? r) } };
       });
+      syncing.current = false;
       return { ok, fail: ids.length - ok };
     },
     finalizeRoute: async (routeId) => {
       const s0 = ref.current;
-      if (!s0.mobile.online) return false;
+      const collaboratorId = s0.mobile.collaboratorId;
+      if (!collaboratorId || finalizing.current || !canFinalize(s0, routeId)) return false;
+      finalizing.current = true;
       const id = "e" + uid();
-      upd((s) => ({ ...s, events: [...s.events, { id, routeId, collaboratorId: s.mobile.collaboratorId!, type: "finalizacao", createdAt: new Date().toISOString(), sync: "enviado" }] }));
+      upd((s) => ({ ...s, events: [...s.events, { id, routeId, collaboratorId, type: "finalizacao", createdAt: new Date().toISOString(), sync: "enviado" }] }));
       await new Promise((r) => setTimeout(r, 1600));
-      if (!ref.current.mobile.online) {
+      if (!canFinalize(ref.current, routeId) || ref.current.mobile.simulateFailure) {
         upd((s) => ({ ...s, events: s.events.map((e) => e.id === id ? { ...e, sync: "falha" } : e) }));
+        finalizing.current = false;
         return false;
       }
       const now = new Date().toISOString();
@@ -211,7 +242,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ...s,
         events: s.events.map((e) => e.id === id ? { ...e, sync: "confirmado", confirmedAt: now } : e),
         routes: s.routes.map((r) => r.id === routeId ? { ...r, status: "finalizada", finishedAt: now } : r),
+        mobile: { ...s.mobile, loadedRoutes: s.mobile.loadedRoutes?.map((r) => r.id === routeId ? { ...r, status: "finalizada", finishedAt: now } : r) },
       }));
+      finalizing.current = false;
       return true;
     },
     reset: () => { localStorage.removeItem(KEY); setState(seed()); },

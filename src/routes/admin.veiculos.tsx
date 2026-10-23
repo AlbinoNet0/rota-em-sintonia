@@ -14,6 +14,8 @@ export const Route = createFileRoute("/admin/veiculos")({
       { title: "Veículos — Painel administrativo" },
       { name: "description", content: "Cadastro e acompanhamento dos veículos usados nas operações." },
       { property: "og:title", content: "Veículos — Painel administrativo" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:description", content: "Cadastro e acompanhamento de veículos." },
     ],
   }),

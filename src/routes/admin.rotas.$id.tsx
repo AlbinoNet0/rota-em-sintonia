@@ -1,11 +1,47 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-export const Route = createFileRoute("/admin/rotas/$id")({
-  head: () => ({ meta: [{ title: "Detalhe da rota — Gerenciamento de Rotas" }, { name: "description", content: "Detalhe da rota (em construção no protótipo)." }, { property: "og:title", content: "Detalhe da rota" }, { property: "og:description", content: "Detalhe da rota (em construção)." }] }),
-  component: () => (
-    <div className="card-surface m-6 max-w-xl p-6">
-      <h1 className="text-2xl font-bold">Detalhe da rota</h1>
-      <p className="mt-2 text-muted-foreground">Esta área ainda não foi concluída no protótipo.</p>
-      <Link to="/" className="mt-4 inline-block font-semibold text-primary">Voltar ao início</Link>
+import { useState } from "react";
+import { ArrowLeft, Send, FileEdit, XCircle, CheckCircle2 } from "lucide-react";
+import { toast } from "sonner";
+import { useStore, fmtDateTime, fmtDuration, type Point } from "@/lib/store";
+import { pageHead } from "@/lib/page-head";
+import { PageHeader, Field, inputCls } from "@/components/admin-ui";
+import { DemoTag, RoutePill, ChangePill, changeLabel, EmptyState } from "@/components/status";
+import { Button } from "@/components/ui/button";
+import { PointEditor } from "@/components/point-editor";
+import { EventList } from "@/components/event-list";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+export const Route = createFileRoute("/admin/rotas/$id")({ head: () => pageHead("Acompanhamento da rota", "Execução, marcadores recebidos, ocorrências e alterações confirmadas pelo aplicativo operacional."), component: Detail });
+function Detail() {
+  const { id } = Route.useParams();
+  const { state, createChange, transmitChange, expireChange } = useStore();
+  const route = state.routes.find((r) => r.id === id);
+  const [editing, setEditing] = useState(false);
+  const [points, setPoints] = useState<Point[]>([]);
+  const [description, setDescription] = useState("");
+  const [error, setError] = useState("");
+  if (!route) return <><Button asChild variant="ghost"><Link to="/admin/rotas"><ArrowLeft />Voltar às rotas</Link></Button><EmptyState title="Rota não encontrada" /></>;
+  const events = state.events.filter((e) => e.routeId === id && (e.sync === "enviado" || e.sync === "confirmado"));
+  const changes = state.changes.filter((c) => c.routeId === id);
+  const pending = changes.some((c) => ["criada", "transmitida", "recebida"].includes(c.status));
+  return <>
+    <Button asChild variant="link" className="mb-4 px-0"><Link to="/admin/rotas"><ArrowLeft />Rotas e atribuições</Link></Button>
+    <PageHeader title={`${route.code} · ${route.name}`} subtitle={<div className="mt-2 flex flex-wrap gap-2"><RoutePill s={route.status} /><DemoTag /></div>} actions={route.status === "em_andamento" && <Button disabled={pending} onClick={() => { setPoints(route.points.map((p) => ({ ...p }))); setDescription(""); setError(""); setEditing(true); }}><FileEdit />Solicitar alteração</Button>} />
+    <dl className="mb-8 grid gap-5 border-y py-5 sm:grid-cols-2 xl:grid-cols-4">{[
+      ["Responsável", state.collaborators.find((c) => c.id === route.collaboratorId)?.name ?? "Não atribuído"],
+      ["Veículo", state.vehicles.find((v) => v.id === route.vehicleId)?.plate ?? "Não associado"],
+      ["Início confirmado", fmtDateTime(route.startedAt)],
+      ["Tempo de execução", route.finishedAt ? fmtDuration(route.startedAt, route.finishedAt) : route.status === "em_andamento" ? `${fmtDuration(route.startedAt, new Date().toISOString())} (parcial)` : "Não concluída"],
+    ].map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold">{value}</dd></div>)}</dl>
+    <div className="grid gap-8 xl:grid-cols-[1fr_1.3fr]">
+      <section><h2 className="text-lg font-bold">Sequência vigente <span className="text-sm font-normal text-muted-foreground">· versão {route.version}</span></h2><ol className="mt-4">{route.points.map((point, index) => {
+        const passed = events.some((e) => e.type === "marcador" && e.pointId === point.id && e.sync === "confirmado");
+        return <li key={point.id} className="flex gap-3 border-l-2 border-primary/25 pb-6 pl-4"><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${passed ? "bg-success-soft text-success" : "bg-primary-soft text-primary-strong"}`}>{passed ? <CheckCircle2 className="h-4 w-4" /> : index + 1}</span><div><p className="font-semibold">{point.name}</p><p className="text-sm text-muted-foreground">{point.address}</p>{passed && <p className="mt-1 text-xs text-success">Passagem confirmada</p>}</div></li>;
+      })}</ol></section>
+      <section><h2 className="text-lg font-bold">Histórico recebido</h2><EventList events={events} points={route.points} /></section>
     </div>
-  ),
-});
+    <section className="mt-8 border-t pt-6"><h2 className="text-lg font-bold">Solicitações de alteração</h2><p className="mt-1 text-sm text-muted-foreground">A sequência vigente só muda após confirmação do aplicativo do colaborador.</p>
+      {!changes.length ? <div className="mt-4"><EmptyState title="Nenhuma solicitação de alteração" /></div> : <div className="mt-4 divide-y">{[...changes].reverse().map((change) => <article key={change.id} className="py-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="mb-2 font-semibold">{change.description}</p><div className="overflow-x-auto pb-1"><ChangePill s={change.status} /></div></div><div className="flex flex-wrap gap-2">{change.status === "criada" && <Button onClick={() => { transmitChange(change.id); toast.info("Solicitação transmitida; aguardando o dispositivo responsável"); }}><Send />Transmitir</Button>}{["criada", "transmitida", "recebida"].includes(change.status) && <Button variant="outline" onClick={() => { expireChange(change.id); toast.info("Solicitação encerrada sem aplicação"); }}><XCircle />Encerrar sem aplicação</Button>}</div></div><p className="mt-3 text-sm text-muted-foreground">Sequência solicitada: {change.newPoints.map((p) => p.name).join(" → ")}</p><ol className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">{change.history.map((h, i) => <li key={i}>{changeLabel[h.status]} · {fmtDateTime(h.at)}</li>)}</ol></article>)}</div>}
+    </section>
+    <Dialog open={editing} onOpenChange={setEditing}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Solicitar alteração · {route.code}</DialogTitle><DialogDescription>A solicitação não modifica a rota até a confirmação do aplicativo.</DialogDescription></DialogHeader><Field id="change-note" label="Motivo da alteração"><textarea id="change-note" className={inputCls} value={description} onChange={(e) => setDescription(e.target.value)} /></Field><PointEditor points={points} onChange={setPoints} />{error && <p role="alert" className="text-sm text-danger">{error}</p>}<DialogFooter><Button variant="outline" onClick={() => setEditing(false)}>Cancelar</Button><Button onClick={() => { if (!description.trim() || !points.length || points.some((p) => !p.name.trim() || !p.address.trim())) { setError("Informe o motivo e preencha todos os pontos."); return; } createChange(id, description.trim(), points); setEditing(false); toast.success("Solicitação criada; transmissão ainda pendente"); }}>Criar solicitação</Button></DialogFooter></DialogContent></Dialog>
+  </>;
+}

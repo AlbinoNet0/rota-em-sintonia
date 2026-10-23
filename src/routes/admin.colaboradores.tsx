@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Plus, Search, Pencil, Power, Trash2, CheckCircle2, Ban } from "lucide-react";
 import { toast } from "sonner";
+import { hasCollaboratorHistory } from "@/lib/operation-rules";
 import { useStore, type Collaborator, type CollabStatus } from "@/lib/store";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
 import { Pill, EmptyState, DemoTag } from "@/components/status";
@@ -14,6 +15,8 @@ export const Route = createFileRoute("/admin/colaboradores")({
       { title: "Colaboradores — Painel administrativo" },
       { name: "description", content: "Cadastro e situação dos colaboradores que executam as rotas." },
       { property: "og:title", content: "Colaboradores — Painel administrativo" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:description", content: "Cadastro e situação dos colaboradores." },
     ],
   }),
@@ -78,7 +81,7 @@ function Page() {
                       <div className="flex justify-end gap-1">
                         <Button size="sm" variant="ghost" onClick={() => { setErrors({}); setForm({ ...c }); }} aria-label={`Editar ${c.name}`}><Pencil className="h-4 w-4" /></Button>
                         <Button size="sm" variant="ghost" onClick={() => { toggleCollaborator(c.id); toast.success(c.status === "ativo" ? `${c.name} desativado(a)` : `${c.name} reativado(a)`); }} aria-label={c.status === "ativo" ? `Desativar ${c.name}` : `Reativar ${c.name}`}><Power className="h-4 w-4" /></Button>
-                        <Button size="sm" variant="ghost" onClick={() => setConfirmDel(c)} aria-label={`Excluir ${c.name}`}><Trash2 className="h-4 w-4" /></Button>
+                        <Button size="sm" variant="ghost" onClick={() => setConfirmDel({ ...c, hasHistory: hasCollaboratorHistory(state, c.id) })} aria-label={`Excluir ${c.name}`}><Trash2 className="h-4 w-4" /></Button>
                       </div>
                     </td>
                   </tr>
@@ -113,7 +116,7 @@ function Page() {
             <Button variant="outline" onClick={() => setConfirmDel(null)}>Cancelar</Button>
             {confirmDel?.hasHistory
               ? <Button onClick={() => { if (confirmDel.status === "ativo") toggleCollaborator(confirmDel.id); toast.success("Conta desativada; histórico preservado"); setConfirmDel(null); }}>Desativar conta</Button>
-              : <Button variant="destructive" onClick={() => { deleteCollaborator(confirmDel!.id); toast.success("Cadastro removido (demonstração)"); setConfirmDel(null); }}>Excluir</Button>}
+              : <Button variant="destructive" onClick={() => { if (!confirmDel) return; deleteCollaborator(confirmDel.id); toast.success("Cadastro removido (demonstração)"); setConfirmDel(null); }}>Excluir</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

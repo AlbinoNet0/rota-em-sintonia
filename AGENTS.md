@@ -8,3 +8,9 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Prototype architecture
+- Keep shared demonstration data in StoreProvider with pure operational guards in operation-rules; the prototype must not imply a real central backend.
+- Cache assigned route definitions on demonstrative login or explicit refresh, and apply active-route point changes only through mobile confirmation, to model loaded offline data correctly.
+- Use separate administrative leaf routes and a mobile operational screen with task tabs so both experiences keep their own navigation.
+- Use deterministic configurable simulated confirmation failures rather than random results so synchronization can be demonstrated and tested reliably.
