@@ -10,6 +10,8 @@ export const Route = createFileRoute("/admin/")({
       { title: "Visão geral — Painel administrativo" },
       { name: "description", content: "Acompanhamento demonstrativo de rotas, ocorrências e marcadores de passagem." },
       { property: "og:title", content: "Visão geral — Painel administrativo" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:description", content: "Acompanhamento demonstrativo de rotas e eventos." },
     ],
   }),
