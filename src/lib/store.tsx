@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { canFinalize, canRecordEvent, canRespondChange, hasCollaboratorHistory } from "./operation-rules";
+import { canAssignRoute, canEditRoute, canFinalize, canRecordEvent, canRespondChange, hasCollaboratorHistory } from "./operation-rules";
 
 // Dados demonstrativos compartilhados entre /admin e /mobile.
 // Estrutura pensada para ser substituída futuramente por chamadas à API REST central.
@@ -91,7 +91,7 @@ interface Ctx {
   deleteCollaborator: (id: string) => void;
   upsertVehicle: (v: Omit<Vehicle, "id"> & { id?: string }) => void;
   upsertRoute: (r: Partial<Route> & { code: string; name: string; points: Point[] }) => string;
-  assignRoute: (routeId: string, collaboratorId?: string, vehicleId?: string) => void;
+  assignRoute: (routeId: string, collaboratorId?: string, vehicleId?: string) => boolean;
   createChange: (routeId: string, description: string, newPoints: Point[]) => void;
   transmitChange: (id: string) => boolean;
   expireChange: (id: string) => void;
@@ -141,7 +141,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const tm = setTimeout(() => upd((s) => ({
       ...s,
       changes: s.changes.map((c) => c.status === "transmitida" && s.mobile.online && s.routes.some((r) => r.id === c.routeId && r.collaboratorId === s.mobile.collaboratorId)
-        ? { ...c, status: "recebida", history: [...c.history, { status: "recebida", at: new Date().toISOString() }] } : c),
+          ? { ...c, status: "recebida", history: [...c.history, { status: "recebida", at: new Date().toISOString() }] } : c),
     })), 1500);
     return () => clearTimeout(tm);
   }, [state.mobile.online, state.mobile.collaboratorId, state.changes, state.routes, upd]);
@@ -159,13 +159,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     upsertRoute: (r) => {
       const id = r.id ?? "r" + uid();
       upd((s) => r.id
-        ? { ...s, routes: s.routes.map((x) => (x.id === r.id && !["em_andamento", "finalizada", "incompleta"].includes(x.status) ? { ...x, ...r, version: x.version + 1 } : x)) }
+         ? { ...s, routes: s.routes.map((x) => (x.id === r.id && canEditRoute(s, x.id) ? { ...x, ...r, version: x.version + 1 } : x)) }
         : { ...s, routes: [...s.routes, { status: "disponivel", version: 1, ...r, id } as Route] });
       return id;
     },
-    assignRoute: (routeId, collaboratorId, vehicleId) => upd((s) => ({
-      ...s, routes: s.routes.map((r) => r.id === routeId ? { ...r, collaboratorId, vehicleId, status: collaboratorId ? (r.status === "disponivel" || r.status === "rascunho" ? "atribuida" : r.status) : "disponivel" } : r),
-    })),
+    assignRoute: (routeId, collaboratorId, vehicleId) => {
+      if (!canAssignRoute(ref.current, routeId, collaboratorId, vehicleId)) return false;
+      upd((s) => ({ ...s, routes: s.routes.map((r) => r.id === routeId ? { ...r, collaboratorId, vehicleId, status: collaboratorId ? "atribuida" : "disponivel" } : r) }));
+      return true;
+    },
     createChange: (routeId, description, newPoints) => upd((s) => !s.routes.some((r) => r.id === routeId && r.status === "em_andamento") || !description.trim() || !newPoints.length || s.changes.some((c) => c.routeId === routeId && ["criada", "transmitida", "recebida"].includes(c.status)) ? s : ({
       ...s, changes: [...s.changes, { id: "ch" + uid(), routeId, description, newPoints, status: "criada", history: [{ status: "criada", at: new Date().toISOString() }] }],
     })),
@@ -219,7 +221,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const startOk = events.find((e) => e.routeId === r.id && e.type === "inicio" && e.sync === "confirmado" && ids.includes(e.id));
           return startOk && r.status === "atribuida" ? { ...r, status: "em_andamento" as RouteStatus, startedAt: startOk.createdAt } : r;
         });
-        return { ...s, events, routes, mobile: { ...s.mobile, loadedRoutes: s.mobile.loadedRoutes?.map((r) => routes.find((item) => item.id === r.id) ?? r) } };
+        return { ...s, events, routes, mobile: { ...s.mobile, loadedRoutes: s.mobile.loadedRoutes?.map((r) => {
+          const central = routes.find((item) => item.id === r.id);
+          return central ? { ...r, status: central.status, startedAt: central.startedAt, finishedAt: central.finishedAt } : r;
+        }) } };
       });
       syncing.current = false;
       return { ok, fail: ids.length - ok };
@@ -229,8 +234,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const collaboratorId = s0.mobile.collaboratorId;
       if (!collaboratorId || finalizing.current || !canFinalize(s0, routeId)) return false;
       finalizing.current = true;
-      const id = "e" + uid();
-      upd((s) => ({ ...s, events: [...s.events, { id, routeId, collaboratorId, type: "finalizacao", createdAt: new Date().toISOString(), sync: "enviado" }] }));
+      const previous = s0.events.find((e) => e.routeId === routeId && e.collaboratorId === collaboratorId && e.type === "finalizacao" && e.sync === "falha");
+      const id = previous?.id ?? "e" + uid();
+      upd((s) => ({ ...s, events: previous
+        ? s.events.map((e) => e.id === id ? { ...e, sync: "enviado", createdAt: new Date().toISOString() } : e)
+        : [...s.events, { id, routeId, collaboratorId, type: "finalizacao", createdAt: new Date().toISOString(), sync: "enviado" }] }));
       await new Promise((r) => setTimeout(r, 1600));
       if (!canFinalize(ref.current, routeId) || ref.current.mobile.simulateFailure) {
         upd((s) => ({ ...s, events: s.events.map((e) => e.id === id ? { ...e, sync: "falha" } : e) }));
@@ -247,7 +255,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       finalizing.current = false;
       return true;
     },
-    reset: () => { localStorage.removeItem(KEY); setState(seed()); },
+    reset: () => { localStorage.removeItem(KEY); upd(() => seed()); },
   };
 
   return <StoreCtx.Provider value={ctx}>{children}</StoreCtx.Provider>;

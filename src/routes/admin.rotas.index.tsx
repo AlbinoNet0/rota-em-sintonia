@@ -4,6 +4,7 @@ import { Plus, Pencil, ArrowRight, Search, UserRoundCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useStore, newPointId, type Route as RouteData, type Point } from "@/lib/store";
 import { pageHead } from "@/lib/page-head";
+import { canEditRoute } from "@/lib/operation-rules";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
 import { RoutePill, routeLabel, DemoTag, EmptyState } from "@/components/status";
 import { PointEditor } from "@/components/point-editor";
@@ -24,6 +25,7 @@ function RoutesPage() {
   const list = state.routes.filter((r) => (status === "todos" || status === r.status) && `${r.code} ${r.name}`.toLowerCase().includes(q.toLowerCase()));
   function save() {
     if (!form) return;
+    if (form.id && !canEditRoute(state, form.id)) { setError("Esta execução já começou. Altere a sequência pelo acompanhamento da rota."); return; }
     if (!form.code.trim() || !form.name.trim()) { setError("Informe o código e o nome da rota."); return; }
     if (state.routes.some((r) => r.code.toLowerCase() === form.code.trim().toLowerCase() && r.id !== form.id)) { setError("Este código já pertence a outra rota."); return; }
     if (!form.points.length || form.points.some((p) => !p.name.trim() || !p.address.trim())) { setError("Adicione ao menos um ponto e preencha nome e endereço de todos os pontos."); return; }
@@ -37,7 +39,7 @@ function RoutesPage() {
       <select aria-label="Filtrar estado da rota" className={inputCls + " sm:w-auto"} value={status} onChange={(e) => setStatus(e.target.value)}><option value="todos">Todos os estados</option>{Object.entries(routeLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
     </div>
     {!list.length ? <EmptyState title="Nenhuma rota encontrada" text="Ajuste a busca ou os filtros." /> : <div className="divide-y border-y">{list.map((r) => {
-      const editable = ["disponivel", "atribuida", "rascunho"].includes(r.status);
+      const editable = canEditRoute(state, r.id);
       return <article key={r.id} className="flex flex-wrap items-center gap-4 py-5">
         <div className="min-w-0 flex-1"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="text-xs font-bold text-accent-strong">{r.code}</span><RoutePill s={r.status} /></div><h2 className="text-lg font-semibold">{r.name}</h2><p className="mt-1 text-sm text-muted-foreground">{r.points.length} pontos · {state.collaborators.find((c) => c.id === r.collaboratorId)?.name ?? "Sem colaborador"} · {state.vehicles.find((v) => v.id === r.vehicleId)?.plate ?? "Sem veículo"}</p></div>
         <div className="flex flex-wrap gap-2">
@@ -53,7 +55,7 @@ function RoutesPage() {
     <Dialog open={!!assignment} onOpenChange={(open) => !open && setAssignment(null)}><DialogContent><DialogHeader><DialogTitle>Atribuir {assignment?.code}</DialogTitle><DialogDescription>{assignment?.name}</DialogDescription></DialogHeader>
       <Field id="assign-c" label="Colaborador"><select id="assign-c" className={inputCls} value={collaboratorId} onChange={(e) => setCollaborator(e.target.value)}><option value="">Sem atribuição</option>{state.collaborators.filter((c) => c.status === "ativo").map((c) => <option key={c.id} value={c.id}>{c.name} · {c.matricula}</option>)}</select></Field>
       <Field id="assign-v" label="Veículo (opcional)"><select id="assign-v" className={inputCls} value={vehicleId} onChange={(e) => setVehicle(e.target.value)}><option value="">Sem veículo</option>{state.vehicles.filter((v) => v.status === "disponivel" || v.id === assignment?.vehicleId).map((v) => <option key={v.id} value={v.id}>{v.plate} · {v.model}</option>)}</select></Field>
-      <DialogFooter><Button variant="outline" onClick={() => setAssignment(null)}>Cancelar</Button><Button onClick={() => { if (!assignment) return; assignRoute(assignment.id, collaboratorId || undefined, vehicleId || undefined); setAssignment(null); toast.success("Atribuição atualizada (demonstração)"); }}>Salvar atribuição</Button></DialogFooter>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}<DialogFooter><Button variant="outline" onClick={() => setAssignment(null)}>Cancelar</Button><Button onClick={() => { if (!assignment) return; if (!assignRoute(assignment.id, collaboratorId || undefined, vehicleId || undefined)) { setError("A atribuição não está mais disponível. Confira o estado da rota, do colaborador e do veículo."); return; } setAssignment(null); toast.success("Atribuição atualizada (demonstração)"); }}>Salvar atribuição</Button></DialogFooter>
     </DialogContent></Dialog>
   </>;
 }
