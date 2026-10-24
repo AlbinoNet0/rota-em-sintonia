@@ -12,7 +12,7 @@ export interface Point { id: string; name: string; address: string }
 export type RouteStatus = "rascunho" | "disponivel" | "atribuida" | "em_andamento" | "finalizada" | "incompleta";
 export interface Route {
   id: string; code: string; name: string; points: Point[]; status: RouteStatus;
-  collaboratorId?: string | undefined; vehicleId?: string | undefined; startedAt?: string; finishedAt?: string; version: number;
+  collaboratorId?: string | undefined; vehicleId?: string | undefined; startedAt?: string | undefined; finishedAt?: string | undefined; version: number;
 }
 export type SyncState = "local" | "enviado" | "confirmado" | "falha";
 export type EventType = "inicio" | "marcador" | "ocorrencia" | "localizacao" | "finalizacao";
@@ -26,7 +26,7 @@ export interface ChangeRequest {
   status: ChangeStatus; history: { status: ChangeStatus; at: string }[]; seenByDevice?: boolean;
 }
 export type LocationPerm = "nao_solicitada" | "concedida" | "negada" | "indisponivel";
-export interface MobileState { online: boolean; collaboratorId?: string | undefined; locationPerm: LocationPerm; lastRefreshAt?: string; loadedRoutes?: Route[]; simulateFailure?: boolean }
+export interface MobileState { online: boolean; collaboratorId?: string | undefined; locationPerm: LocationPerm; lastRefreshAt?: string; loadedRoutes?: Route[] | undefined; simulateFailure?: boolean }
 
 export interface AppState {
   collaborators: Collaborator[]; vehicles: Vehicle[]; routes: Route[]; events: OpEvent[]; changes: ChangeRequest[]; mobile: MobileState;

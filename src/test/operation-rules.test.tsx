@@ -26,7 +26,9 @@ describe("Operational safeguards", () => {
     expect(canRecordEvent(state, start)).toBe(false);
   });
   it("rejects execution of another collaborator's route", () => {
-    const state = fixture(); state.routes[0] = { ...state.routes[0], collaboratorId: "c2" };
+    const state = fixture(); const route = state.routes[0];
+    if (!route) throw new Error("Fixture route missing");
+    state.routes[0] = { ...route, collaboratorId: "c2" };
     expect(canRecordEvent(state, start)).toBe(false);
   });
   it("retains a local passage without permitting a duplicate", () => {
@@ -51,7 +53,9 @@ describe("Operational safeguards", () => {
     expect(canRecordEvent(state, { ...start, type: "finalizacao" })).toBe(false);
   });
   it("requires online mobile confirmation for received changes", () => {
-    const state = started(); state.routes[0] = { ...state.routes[0], status: "em_andamento" };
+    const state = started(); const route = state.routes[0];
+    if (!route) throw new Error("Fixture route missing");
+    state.routes[0] = { ...route, status: "em_andamento" };
     state.changes.push({ id: "ch1", routeId: "r1", description: "Desvio", newPoints: [], status: "recebida", history: [] });
     expect(canRespondChange(state, "ch1")).toBe(false);
     state.mobile.online = true;
