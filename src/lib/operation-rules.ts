@@ -9,12 +9,25 @@ export function hasExecution(state: AppState, routeId: string): boolean {
     state.events.some((event) => event.routeId === routeId && event.type === "inicio");
 }
 
+export function canEditRoute(state: AppState, routeId: string): boolean {
+  const route = state.routes.find((item) => item.id === routeId);
+  return !!route && ["rascunho", "disponivel", "atribuida"].includes(route.status) && !hasExecution(state, routeId);
+}
+
+export function canAssignRoute(state: AppState, routeId: string, collaboratorId?: string, vehicleId?: string): boolean {
+  if (!canEditRoute(state, routeId)) return false;
+  if (collaboratorId && !state.collaborators.some((item) => item.id === collaboratorId && item.status === "ativo")) return false;
+  const route = state.routes.find((item) => item.id === routeId);
+  return !vehicleId || state.vehicles.some((item) => item.id === vehicleId &&
+    (item.status === "disponivel" || (item.id === route?.vehicleId && item.status === "em_uso")));
+}
+
 export function canRecordEvent(state: AppState, event: Omit<OpEvent, "id" | "createdAt" | "sync">): boolean {
   const route = state.routes.find((item) => item.id === event.routeId);
   if (!route || route.collaboratorId !== state.mobile.collaboratorId || event.collaboratorId !== state.mobile.collaboratorId) return false;
   if (!state.collaborators.some((item) => item.id === event.collaboratorId && item.status === "ativo")) return false;
   if (route.status !== "atribuida" && route.status !== "em_andamento") return false;
-  if (!state.mobile.online && !state.mobile.loadedRoutes?.some((item) => item.id === route.id)) return false;
+  if (!state.mobile.loadedRoutes?.some((item) => item.id === route.id && item.collaboratorId === event.collaboratorId)) return false;
   if (event.type === "finalizacao") return false;
   if (event.type === "inicio") return !hasExecution(state, route.id);
   if (!hasExecution(state, route.id)) return false;
@@ -30,12 +43,16 @@ export function canRecordEvent(state: AppState, event: Omit<OpEvent, "id" | "cre
 export function canFinalize(state: AppState, routeId: string): boolean {
   const route = state.routes.find((item) => item.id === routeId);
   return state.mobile.online && !!state.mobile.collaboratorId && route?.collaboratorId === state.mobile.collaboratorId &&
+    state.collaborators.some((item) => item.id === state.mobile.collaboratorId && item.status === "ativo") &&
+    !!state.mobile.loadedRoutes?.some((item) => item.id === routeId) &&
     (route.status === "atribuida" || route.status === "em_andamento") && hasExecution(state, routeId);
 }
 
 export function canRespondChange(state: AppState, changeId: string): boolean {
   const change = state.changes.find((item) => item.id === changeId);
-  return state.mobile.online && change?.status === "recebida" && state.routes.some((route) => route.id === change.routeId && route.collaboratorId === state.mobile.collaboratorId && route.status === "em_andamento");
+  return state.mobile.online && change?.status === "recebida" &&
+    state.collaborators.some((item) => item.id === state.mobile.collaboratorId && item.status === "ativo") &&
+    state.routes.some((route) => route.id === change.routeId && route.collaboratorId === state.mobile.collaboratorId && route.status === "em_andamento");
 }
 
 export function hasCollaboratorHistory(state: AppState, collaboratorId: string): boolean {
