@@ -11,6 +11,7 @@
 
 ## Prototype architecture
 - Keep shared demonstration data in StoreProvider with pure operational guards in operation-rules; the prototype must not imply a real central backend.
-- Cache assigned route definitions on demonstrative login or explicit refresh, and apply active-route point changes only through mobile confirmation, to model loaded offline data correctly.
+- Cache assigned route definitions on demonstrative login or explicit refresh; event synchronization updates cached execution status only, and active-route point changes require mobile confirmation, to preserve loaded offline definitions.
 - Use separate administrative leaf routes and a mobile operational screen with task tabs so both experiences keep their own navigation.
 - Use deterministic configurable simulated confirmation failures rather than random results so synchronization can be demonstrated and tested reliably.
+- Reuse a failed finalization event on retry so confirmed completion does not leave a duplicate pending finalization.
