@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { canAssignRoute, canEditRoute, canFinalize, canRecordEvent, canRespondChange, hasCollaboratorHistory } from "./operation-rules";
+import { canAssignRoute, canEditRoute, canFinalize, canRecordEvent, canRespondChange, expireDueChanges, hasCollaboratorHistory } from "./operation-rules";
 
 // Dados demonstrativos compartilhados entre /admin e /mobile.
 // Estrutura pensada para ser substituída futuramente por chamadas à API REST central.
@@ -24,6 +24,7 @@ export type ChangeStatus = "criada" | "transmitida" | "recebida" | "aplicada" | 
 export interface ChangeRequest {
   id: string; routeId: string; description: string; newPoints: Point[];
   status: ChangeStatus; history: { status: ChangeStatus; at: string }[]; seenByDevice?: boolean;
+  simulatedResponseSeconds?: number; expiresAt?: string;
 }
 export type LocationPerm = "nao_solicitada" | "concedida" | "negada" | "indisponivel";
 export interface MobileState { online: boolean; collaboratorId?: string | undefined; locationPerm: LocationPerm; lastRefreshAt?: string; loadedRoutes?: Route[] | undefined; simulateFailure?: boolean }
@@ -92,10 +93,10 @@ interface Ctx {
   upsertVehicle: (v: Omit<Vehicle, "id"> & { id?: string }) => void;
   upsertRoute: (r: Partial<Route> & { code: string; name: string; points: Point[] }) => string;
   assignRoute: (routeId: string, collaboratorId?: string, vehicleId?: string) => boolean;
-  createChange: (routeId: string, description: string, newPoints: Point[]) => void;
+  createChange: (routeId: string, description: string, newPoints: Point[], simulatedResponseSeconds?: number) => void;
   transmitChange: (id: string) => boolean;
   expireChange: (id: string) => void;
-  respondChange: (id: string, accept: boolean) => void;
+  respondChange: (id: string, accept: boolean) => boolean;
   setMobile: (m: Partial<MobileState>) => void;
   loginMobile: (collaboratorId: string) => boolean;
   refreshMobile: () => boolean;
@@ -141,10 +142,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const tm = setTimeout(() => upd((s) => ({
       ...s,
       changes: s.changes.map((c) => c.status === "transmitida" && s.mobile.online && s.routes.some((r) => r.id === c.routeId && r.collaboratorId === s.mobile.collaboratorId)
-          ? { ...c, status: "recebida", history: [...c.history, { status: "recebida", at: new Date().toISOString() }] } : c),
+          ? { ...c, status: "recebida", ...(c.simulatedResponseSeconds ? { expiresAt: new Date(Date.now() + c.simulatedResponseSeconds * 1000).toISOString() } : {}), history: [...c.history, { status: "recebida", at: new Date().toISOString() }] } : c),
     })), 1500);
     return () => clearTimeout(tm);
   }, [state.mobile.online, state.mobile.collaboratorId, state.changes, state.routes, upd]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const deadlines = state.changes.filter((c) => c.status === "recebida" && c.expiresAt).map((c) => Date.parse(c.expiresAt ?? "")).filter(Number.isFinite);
+    if (!deadlines.length) return;
+    const timer = setTimeout(() => upd((s) => expireDueChanges(s, Date.now())), Math.max(0, Math.min(...deadlines) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [state.changes, hydrated, upd]);
 
   const ctx: Ctx = {
     state, hydrated,
@@ -168,8 +177,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       upd((s) => ({ ...s, routes: s.routes.map((r) => r.id === routeId ? { ...r, collaboratorId, vehicleId, status: collaboratorId ? "atribuida" : "disponivel" } : r) }));
       return true;
     },
-    createChange: (routeId, description, newPoints) => upd((s) => !s.routes.some((r) => r.id === routeId && r.status === "em_andamento") || !description.trim() || !newPoints.length || s.changes.some((c) => c.routeId === routeId && ["criada", "transmitida", "recebida"].includes(c.status)) ? s : ({
-      ...s, changes: [...s.changes, { id: "ch" + uid(), routeId, description, newPoints, status: "criada", history: [{ status: "criada", at: new Date().toISOString() }] }],
+    createChange: (routeId, description, newPoints, simulatedResponseSeconds) => upd((s) => !s.routes.some((r) => r.id === routeId && r.status === "em_andamento") || !description.trim() || !newPoints.length || s.changes.some((c) => c.routeId === routeId && ["criada", "transmitida", "recebida"].includes(c.status)) ? s : ({
+      ...s, changes: [...s.changes, { id: "ch" + uid(), routeId, description, newPoints, ...(simulatedResponseSeconds && [10, 30, 60].includes(simulatedResponseSeconds) ? { simulatedResponseSeconds } : {}), status: "criada", history: [{ status: "criada", at: new Date().toISOString() }] }],
     })),
     transmitChange: (id) => {
       if (!ref.current.changes.some((c) => c.id === id && c.status === "criada")) return false;
@@ -177,9 +186,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return true;
     },
     expireChange: (id) => upd((s) => ({ ...s, changes: s.changes.map((c) => c.id === id && ["criada", "transmitida", "recebida"].includes(c.status) ? { ...c, status: "expirada", history: [...c.history, { status: "expirada", at: new Date().toISOString() }] } : c) })),
-    respondChange: (id, accept) => upd((s) => {
+    respondChange: (id, accept) => {
+      upd((s) => expireDueChanges(s, Date.now()));
+      if (!canRespondChange(ref.current, id, Date.now())) return false;
+      upd((s) => {
       const ch = s.changes.find((c) => c.id === id);
-      if (!ch || !canRespondChange(s, id)) return s;
+      if (!ch || !canRespondChange(s, id, Date.now())) return s;
       const st: ChangeStatus = accept ? "aplicada" : "recusada";
       return {
         ...s,
@@ -187,7 +199,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         routes: accept ? s.routes.map((r) => r.id === ch.routeId ? { ...r, points: ch.newPoints, version: r.version + 1 } : r) : s.routes,
         mobile: accept ? { ...s.mobile, loadedRoutes: s.mobile.loadedRoutes?.map((r) => r.id === ch.routeId ? { ...r, points: ch.newPoints, version: r.version + 1 } : r) } : s.mobile,
       };
-    }),
+      });
+      return true;
+    },
     setMobile: (m) => upd((s) => ({ ...s, mobile: { ...s.mobile, ...m } })),
     loginMobile: (collaboratorId) => {
       const s = ref.current;

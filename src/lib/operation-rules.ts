@@ -1,4 +1,15 @@
-import type { AppState, OpEvent, Route } from "./store";
+import type { AppState, ChangeRequest, OpEvent, Route } from "./store";
+
+export function isChangeExpired(change: ChangeRequest, now: number): boolean {
+  return change.status === "recebida" && !!change.expiresAt && Date.parse(change.expiresAt) <= now;
+}
+
+export function expireDueChanges(state: AppState, now: number): AppState {
+  if (!state.changes.some((change) => isChangeExpired(change, now))) return state;
+  return { ...state, changes: state.changes.map((change) => isChangeExpired(change, now)
+    ? { ...change, status: "expirada", history: [...change.history, { status: "expirada", at: new Date(now).toISOString() }] }
+    : change) };
+}
 
 export function assignedRoutes(state: AppState, collaboratorId: string): Route[] {
   return state.routes.filter((route) => route.collaboratorId === collaboratorId);
@@ -48,9 +59,9 @@ export function canFinalize(state: AppState, routeId: string): boolean {
     (route.status === "atribuida" || route.status === "em_andamento") && hasExecution(state, routeId);
 }
 
-export function canRespondChange(state: AppState, changeId: string): boolean {
+export function canRespondChange(state: AppState, changeId: string, now?: number): boolean {
   const change = state.changes.find((item) => item.id === changeId);
-  return state.mobile.online && change?.status === "recebida" &&
+  return state.mobile.online && change?.status === "recebida" && (now === undefined || !isChangeExpired(change, now)) &&
     state.collaborators.some((item) => item.id === state.mobile.collaboratorId && item.status === "ativo") &&
     state.routes.some((route) => route.id === change.routeId && route.collaboratorId === state.mobile.collaboratorId && route.status === "em_andamento");
 }
