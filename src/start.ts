@@ -7,10 +7,14 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
     return await next();
   } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const kind = message.startsWith("AUTHORIZATION:") ? "AUTHORIZATION" : message.startsWith("AUTHENTICATION:") || message.startsWith("Unauthorized") ? "AUTHENTICATION" : error instanceof Error && error.name === "ZodError" ? "VALIDATION" : "INTERNAL";
+    const status = kind === "AUTHORIZATION" ? 403 : kind === "AUTHENTICATION" ? 401 : kind === "VALIDATION" ? 400 : 500;
     if (error != null && typeof error === "object" && "statusCode" in error) {
       throw error;
     }
-    console.error(error);
+    if (status < 500) return Response.json({ ok: false, error: { code: kind, message: kind === "VALIDATION" ? "Confira os dados informados." : kind === "AUTHENTICATION" ? "Entre novamente para continuar." : "Acesso não autorizado." } }, { status, headers: { "cache-control": "no-store" } });
+    console.error("Application request failed", { code: kind });
     return new Response(renderErrorPage(), {
       status: 500,
       headers: { "content-type": "text/html; charset=utf-8" },
@@ -18,9 +22,6 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
-// Start installs this automatically when src/start.ts is absent; defining the
-// file opts out, so re-add it explicitly to keep server functions protected
-// from cross-site requests.
 const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
