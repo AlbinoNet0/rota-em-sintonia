@@ -1,5 +1,11 @@
 # Development roadmap
 
+- [ ] Add validated username profiles, email verification and secure password recovery.
+- [ ] Protect administration with explicit roles and server-side checks; add role management.
+- [ ] Offer optional TOTP MFA and session revocation.
+- [ ] Harden saved-data validation and safe errors; verify security flows and regression tests.
+- [ ] Authorize the initial administrator — requires the user's designated account.
+
 - [x] Connect Cloud login without additional profiles.
 - [x] Add private Cloud save/load for prototype data with conflict protection.
 - [ ] Verify signed-in save/load and logout end-to-end — waiting for the first Cloud account; public views, schema validation and owner policies verified.
