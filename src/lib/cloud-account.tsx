@@ -11,9 +11,18 @@ export function CloudAccountProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   useEffect(() => {
     let active = true;
-    void supabase.auth.getUser().then(({ data }) => { if (active) setUser(data.user); });
+    let identity: string | null = null;
+    let transitioned = false;
+    void supabase.auth.getUser().then(({ data }) => { if (active && !transitioned) { identity = data.user?.id ?? null; setUser(data.user); } });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
+      transitioned = true;
+      const nextIdentity = session?.user.id ?? null;
+      if (identity !== nextIdentity || event === "SIGNED_OUT") {
+        void queryClient.cancelQueries();
+        queryClient.clear();
+      }
+      identity = nextIdentity;
       setUser(session?.user ?? null);
       void router.invalidate();
       if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();

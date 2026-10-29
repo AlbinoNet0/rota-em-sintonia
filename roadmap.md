@@ -1,8 +1,8 @@
 # Development roadmap
 
-- [ ] Connect Cloud login without additional profiles.
-- [ ] Add private Cloud save/load for prototype data with conflict protection.
-- [ ] Verify login, persistence and access isolation; keep operational confirmations demonstrative.
+- [x] Connect Cloud login without additional profiles.
+- [x] Add private Cloud save/load for prototype data with conflict protection.
+- [ ] Verify signed-in save/load and logout end-to-end — waiting for the first Cloud account; public views, schema validation and owner policies verified.
 
 - [x] Polish filtered reports for printing and saving as PDF.
 - [x] Polish existing registration masks and validation without adding personal-document storage.
