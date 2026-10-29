@@ -8,6 +8,13 @@
       "when": 1793275563721,
       "tag": "0000_private_prototype_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793276326786,
+      "tag": "0001_account_profiles_roles_security",
+      "breakpoints": true
     }
   ]
 }

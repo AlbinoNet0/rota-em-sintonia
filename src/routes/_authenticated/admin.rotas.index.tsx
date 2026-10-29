@@ -11,7 +11,7 @@ import { PointEditor } from "@/components/point-editor";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 
-export const Route = createFileRoute("/admin/rotas/")({ head: () => pageHead("Rotas e atribuições", "Definição de rotas, sequência de pontos e atribuição de colaboradores e veículos."), component: RoutesPage });
+export const Route = createFileRoute("/_authenticated/admin/rotas/")({ head: () => pageHead("Rotas e atribuições", "Definição de rotas, sequência de pontos e atribuição de colaboradores e veículos."), component: RoutesPage });
 type Form = { id?: string; code: string; name: string; points: Point[] };
 function RoutesPage() {
   const { state, upsertRoute, assignRoute } = useStore();

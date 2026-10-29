@@ -6,7 +6,7 @@ import { pageHead } from "@/lib/page-head";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
 import { DemoTag, EmptyState, RoutePill } from "@/components/status";
 import { Button } from "@/components/ui/button";
-export const Route = createFileRoute("/admin/relatorios")({ head: () => pageHead("Relatórios de execução", "Consulta demonstrativa por período, rota e colaborador, com tempos registrados e execuções incompletas."), component: Reports });
+export const Route = createFileRoute("/_authenticated/admin/relatorios")({ head: () => pageHead("Relatórios de execução", "Consulta demonstrativa por período, rota e colaborador, com tempos registrados e execuções incompletas."), component: Reports });
 function Reports() {
   const { state } = useStore();
   const [from, setFrom] = useState(""); const [until, setUntil] = useState(""); const [routeId, setRouteId] = useState(""); const [collaboratorId, setCollaboratorId] = useState("");

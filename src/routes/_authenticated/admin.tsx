@@ -3,9 +3,12 @@ import { LayoutDashboard, Users, Truck, Route as RouteIcon, BarChart3, Smartphon
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { toast } from "sonner";
+import { readAccountAccess } from "@/lib/accounts.functions";
+import { permitsAdministration } from "@/lib/account-schema";
+import { redirect } from "@tanstack/react-router";
 import { CloudAccountLink } from "@/components/cloud-account-link";
 
-export const Route = createFileRoute("/admin")({
+export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
       { title: "Painel administrativo — Gerenciamento de Rotas" },
@@ -16,6 +19,11 @@ export const Route = createFileRoute("/admin")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  beforeLoad: async () => {
+    const access = await readAccountAccess();
+    if (!permitsAdministration(access.isAdmin, access.mfaRequired)) throw redirect({ to: access.mfaRequired ? "/security" : "/access-denied" });
+    return { accountAccess: access };
+  },
   component: AdminLayout,
 });
 
@@ -25,9 +33,11 @@ const nav = [
   { to: "/admin/veiculos", label: "Veículos", icon: Truck },
   { to: "/admin/rotas", label: "Rotas e atribuições", icon: RouteIcon },
   { to: "/admin/relatorios", label: "Relatórios", icon: BarChart3 },
+  { to: "/admin/contas", label: "Acessos", icon: Users },
 ] as const;
 
 function AdminLayout() {
+  const { accountAccess } = Route.useRouteContext();
   const path = useRouterState({ select: (r) => r.location.pathname });
   const { reset } = useStore();
   const [open, setOpen] = useState(false);
@@ -75,10 +85,10 @@ function AdminLayout() {
           <span className="hidden text-sm text-muted-foreground sm:inline">Aplicação Desktop Administrativa · protótipo</span>
           <div className="ml-auto flex items-center gap-3">
             <div className="text-right leading-tight">
-              <p className="text-sm font-semibold">Paula Gestora</p>
-              <p className="text-xs text-muted-foreground">Administradora · Setor de Transporte</p>
+              <p className="text-sm font-semibold">{accountAccess.username}</p>
+              <p className="text-xs text-muted-foreground">Administrador autorizado</p>
             </div>
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-accent-soft font-semibold text-accent-strong" aria-hidden>PG</span>
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-accent-soft font-semibold text-accent-strong" aria-hidden>A</span>
           </div>
         </header>
         <main className="flex-1 px-4 py-6 md:px-8 md:py-8"><Outlet /></main>

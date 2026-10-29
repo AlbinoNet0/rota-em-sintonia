@@ -4,7 +4,7 @@ import { useStore, fmtDateTime, fmtDuration } from "@/lib/store";
 import { PageHeader } from "@/components/admin-ui";
 import { DemoTag, SyncPill, RoutePill } from "@/components/status";
 
-export const Route = createFileRoute("/admin/")({
+export const Route = createFileRoute("/_authenticated/admin/")({
   head: () => ({
     meta: [
       { title: "Visão geral — Painel administrativo" },
