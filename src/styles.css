@@ -148,3 +148,23 @@
   box-shadow: var(--shadow-card);
 }
 @utility bg-gradient-brand { background-image: var(--gradient-brand); }
+
+.print-only { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 14mm; }
+  body { background: var(--card); color: var(--card-foreground); }
+  body:has(.execution-report) aside,
+  body:has(.execution-report) header,
+  body:has(.execution-report) nav,
+  body:has(.execution-report) [data-sonner-toaster],
+  .print-hidden { display: none !important; }
+  .print-only { display: block; }
+  body:has(.execution-report) main { padding: 0; }
+  body:has(.execution-report) .min-h-screen { min-height: 0; }
+  .execution-report { font-size: 10pt; }
+  .execution-report .overflow-x-auto { overflow: visible; }
+  .execution-report table { width: 100%; min-width: 0; }
+  .execution-report thead { display: table-header-group; }
+  .execution-report tr { break-inside: avoid; }
+  .execution-report a { color: var(--foreground); text-decoration: none; }
+}

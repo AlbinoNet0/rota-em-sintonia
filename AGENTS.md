@@ -15,3 +15,6 @@
 - Use separate administrative leaf routes and a mobile operational screen with task tabs so both experiences keep their own navigation.
 - Use deterministic configurable simulated confirmation failures rather than random results so synchronization can be demonstrated and tested reliably.
 - Reuse a failed finalization event on retry so confirmed completion does not leave a duplicate pending finalization.
+- Keep registration normalization and validation in browser-safe pure helpers so equivalent plate formats cannot evade duplicate checks.
+- Print execution reports from the filtered on-screen dataset using print CSS and the browser PDF destination, avoiding a second report data source.
+- Simulated change expiration is opt-in per request, starts at device receipt with a persisted deadline, and never mutates route definitions, cached points or execution events; enforce the deadline in store responses as well as timers.

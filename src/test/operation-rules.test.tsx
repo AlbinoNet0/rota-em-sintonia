@@ -83,6 +83,44 @@ describe("Operational safeguards", () => {
 describe("Simulated synchronization", () => {
   beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
+  it("expires an opted-in received change without altering cached definitions or local events", async () => {
+    const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
+    act(() => { result.current.loginMobile("c1"); });
+    const points = result.current.state.routes.find((r) => r.id === "r1")?.points ?? [];
+    act(() => { result.current.addEvent({ routeId: "r1", collaboratorId: "c1", type: "marcador", pointId: "p3" }); result.current.createChange("r1", "Expiração", [{ id: "new", name: "Novo", address: "Rua" }], 10); });
+    const change = result.current.state.changes[0];
+    if (!change) throw new Error("Missing change");
+    act(() => { result.current.transmitChange(change.id); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(result.current.state.changes[0]?.status).toBe("recebida");
+    await act(async () => { await vi.advanceTimersByTimeAsync(9999); });
+    expect(result.current.state.changes[0]?.status).toBe("recebida");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(result.current.state.changes[0]?.status).toBe("expirada");
+    act(() => { expect(result.current.respondChange(change.id, true)).toBe(false); result.current.expireChange(change.id); });
+    expect(result.current.state.changes[0]?.history.filter((h) => h.status === "expirada")).toHaveLength(1);
+    expect(result.current.state.routes.find((r) => r.id === "r1")?.points).toEqual(points);
+    expect(result.current.state.mobile.loadedRoutes?.find((r) => r.id === "r1")?.points).toEqual(points);
+    expect(result.current.state.events.find((e) => e.pointId === "p3")?.sync).toBe("local");
+  });
+  it("does not expire by default and keeps a confirmed request applied after its timer", async () => {
+    const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
+    act(() => { result.current.loginMobile("c1"); result.current.createChange("r1", "Sem prazo", [{ id: "new", name: "Novo", address: "Rua" }]); });
+    const change = result.current.state.changes[0];
+    if (!change) throw new Error("Missing change");
+    act(() => { result.current.transmitChange(change.id); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(61500); });
+    expect(result.current.state.changes[0]?.status).toBe("recebida");
+    act(() => { result.current.expireChange(change.id); result.current.createChange("r1", "Com prazo", [{ id: "new", name: "Novo", address: "Rua" }], 10); });
+    const next = result.current.state.changes[1];
+    if (!next) throw new Error("Missing next change");
+    act(() => { result.current.transmitChange(next.id); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    act(() => { expect(result.current.respondChange(next.id, true)).toBe(true); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(result.current.state.changes[1]?.status).toBe("aplicada");
+    expect(result.current.state.routes.find((r) => r.id === "r1")?.version).toBe(2);
+  });
   it("does not silently replace cached definitions during event synchronization", async () => {
     const { result } = renderHook(() => useStore(), { wrapper: StoreProvider });
     act(() => { result.current.loginMobile("c1"); });
