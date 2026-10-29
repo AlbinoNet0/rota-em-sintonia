@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Plus, Search, Pencil } from "lucide-react";
 import { toast } from "sonner";
+import { formatPlate, isValidPlate, normalizePlate } from "@/lib/registration-rules";
 import { useStore, type VehicleStatus } from "@/lib/store";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
 import { VehiclePill, EmptyState, DemoTag, vehicleLabel } from "@/components/status";
@@ -34,12 +35,12 @@ function Page() {
   const save = () => {
     if (!form) return;
     const e: { plate?: string; model?: string } = {};
-    if (!/^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/.test(form.plate.trim())) e.plate = "Placa inválida. Ex.: ABC-1D23";
-    else if (state.vehicles.some((v) => v.plate === form.plate.trim() && v.id !== form.id)) e.plate = "Placa já cadastrada.";
+    if (!isValidPlate(form.plate)) e.plate = "Informe uma placa válida: ABC-1234 ou ABC-1D23.";
+    else if (state.vehicles.some((v) => normalizePlate(v.plate) === normalizePlate(form.plate) && v.id !== form.id)) e.plate = "Placa já cadastrada.";
     if (!form.model.trim()) e.model = "Informe o modelo.";
     setErrors(e);
     if (Object.keys(e).length) return;
-    upsertVehicle({ ...form, plate: form.plate.trim() });
+    upsertVehicle({ ...form, plate: formatPlate(form.plate), model: form.model.trim(), capacity: form.capacity.trim() });
     toast.success(form.id ? "Veículo atualizado (demonstração)" : "Veículo cadastrado (demonstração)");
     setForm(null);
   };
@@ -78,7 +79,7 @@ function Page() {
           <DialogHeader><DialogTitle>{form?.id ? "Editar veículo" : "Novo veículo"}</DialogTitle><DialogDescription>Informações fictícias para demonstração.</DialogDescription></DialogHeader>
           {form && (
             <div className="space-y-4">
-              <Field label="Placa" id="v-pl" error={errors.plate}><input id="v-pl" aria-invalid={!!errors.plate} className={inputCls} value={form.plate} onChange={(e) => setForm({ ...form, plate: e.target.value.toUpperCase() })} /></Field>
+              <Field label="Placa" id="v-pl" error={errors.plate} hint="Padrão antigo ou Mercosul"><input id="v-pl" aria-invalid={!!errors.plate} aria-describedby={errors.plate ? "v-pl-err" : undefined} maxLength={9} autoCapitalize="characters" className={inputCls} value={form.plate} onChange={(e) => setForm({ ...form, plate: formatPlate(e.target.value) })} /></Field>
               <Field label="Modelo" id="v-md" error={errors.model}><input id="v-md" aria-invalid={!!errors.model} className={inputCls} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} /></Field>
               <Field label="Capacidade" id="v-cp"><input id="v-cp" className={inputCls} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></Field>
               <Field label="Situação" id="v-st"><select id="v-st" className={inputCls} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as VehicleStatus })}>{Object.entries(vehicleLabel).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>

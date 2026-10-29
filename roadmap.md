@@ -1,5 +1,10 @@
 # Development roadmap
 
+- [ ] Polish filtered reports for printing and saving as PDF.
+- [ ] Polish existing registration masks and validation without adding personal-document storage.
+- [ ] Add opt-in simulated automatic change expiration and verify safeguards.
+- [ ] Verify polished flows and existing regression tests.
+
 - [x] Continue development by resolving preview failures and verifying the integrated demonstration.
 - [x] Finish route creation, ordered points and assignments.
 - [x] Finish route monitoring and mobile-confirmed change requests.
