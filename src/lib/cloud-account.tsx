@@ -15,6 +15,7 @@ export function CloudAccountProvider({ children }: { children: ReactNode }) {
     let transitioned = false;
     void supabase.auth.getUser().then(({ data }) => { if (active && !transitioned) { identity = data.user?.id ?? null; setUser(data.user); } });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") { sessionStorage.setItem("sgr-password-recovery", "1"); return; }
       if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
       transitioned = true;
       const nextIdentity = session?.user.id ?? null;
