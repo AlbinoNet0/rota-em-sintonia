@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { canAssignRoute, canEditRoute, canFinalize, canRecordEvent, canRespondChange, expireDueChanges, hasCollaboratorHistory } from "./operation-rules";
 
-// Dados demonstrativos compartilhados entre /admin e /mobile.
-// Estrutura pensada para ser substituída futuramente por chamadas à API REST central.
+                                                              
+                                                                                      
 
 export type CollabStatus = "ativo" | "inativo";
 export interface Collaborator { id: string; name: string; matricula: string; phone: string; status: CollabStatus; hasHistory: boolean }
@@ -135,7 +135,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState(next);
   }, []);
 
-  // Dispositivo online recebe solicitações transmitidas
+                                                        
   useEffect(() => {
     if (!state.mobile.online) return;
     const pending = state.changes.filter((c) => c.status === "transmitida" && state.routes.some((r) => r.id === c.routeId && r.collaboratorId === state.mobile.collaboratorId));

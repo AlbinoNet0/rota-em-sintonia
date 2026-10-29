@@ -23,7 +23,7 @@ const typeLabel = { inicio: "Início de execução", marcador: "Marcador de pass
 function Overview() {
   const { state } = useStore();
   const { routes, events, collaborators } = state;
-  // O ambiente central só "conhece" eventos enviados ou confirmados.
+                                                                     
   const known = events.filter((e) => e.sync === "enviado" || e.sync === "confirmado");
   const confirmed = known.filter((e) => e.sync === "confirmado");
   const awaiting = known.filter((e) => e.sync === "enviado");
