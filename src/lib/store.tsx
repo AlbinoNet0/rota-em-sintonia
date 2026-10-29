@@ -104,6 +104,7 @@ interface Ctx {
   syncPending: () => Promise<{ ok: number; fail: number }>;
   finalizeRoute: (routeId: string) => Promise<boolean>;
   reset: () => void;
+  replaceState: (next: AppState) => void;
 }
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -157,6 +158,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const ctx: Ctx = {
     state, hydrated,
+    replaceState: (next) => upd(() => next),
     upsertCollaborator: (c) => upd((s) => c.id
       ? { ...s, collaborators: s.collaborators.map((x) => (x.id === c.id ? { ...x, ...c } as Collaborator : x)) }
       : { ...s, collaborators: [...s.collaborators, { ...c, id: "c" + uid(), hasHistory: false }] }),

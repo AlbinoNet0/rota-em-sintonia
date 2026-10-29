@@ -10,8 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as MobileRouteImport } from './routes/mobile'
+import { Route as AuthenticatedCloudRouteImport } from './routes/_authenticated/cloud'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminColaboradoresRouteImport } from './routes/admin.colaboradores'
 import { Route as AdminRelatoriosRouteImport } from './routes/admin.relatorios'
@@ -24,6 +26,10 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -33,6 +39,11 @@ const MobileRoute = MobileRouteImport.update({
   id: '/mobile',
   path: '/mobile',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedCloudRoute = AuthenticatedCloudRouteImport.update({
+  id: '/cloud',
+  path: '/cloud',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
@@ -69,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/mobile': typeof MobileRoute
+  '/cloud': typeof AuthenticatedCloudRoute
   '/admin/colaboradores': typeof AdminColaboradoresRoute
   '/admin/relatorios': typeof AdminRelatoriosRoute
   '/admin/veiculos': typeof AdminVeiculosRoute
@@ -79,6 +91,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/mobile': typeof MobileRoute
+  '/cloud': typeof AuthenticatedCloudRoute
   '/admin/colaboradores': typeof AdminColaboradoresRoute
   '/admin/relatorios': typeof AdminRelatoriosRoute
   '/admin/veiculos': typeof AdminVeiculosRoute
@@ -89,8 +102,10 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
   '/mobile': typeof MobileRoute
+  '/_authenticated/cloud': typeof AuthenticatedCloudRoute
   '/admin/colaboradores': typeof AdminColaboradoresRoute
   '/admin/relatorios': typeof AdminRelatoriosRoute
   '/admin/veiculos': typeof AdminVeiculosRoute
@@ -104,6 +119,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/mobile'
+    | '/cloud'
     | '/admin/colaboradores'
     | '/admin/relatorios'
     | '/admin/veiculos'
@@ -114,6 +130,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/mobile'
+    | '/cloud'
     | '/admin/colaboradores'
     | '/admin/relatorios'
     | '/admin/veiculos'
@@ -123,8 +140,10 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/_authenticated'
     | '/admin'
     | '/mobile'
+    | '/_authenticated/cloud'
     | '/admin/colaboradores'
     | '/admin/relatorios'
     | '/admin/veiculos'
@@ -135,6 +154,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
   MobileRoute: typeof MobileRoute
 }
@@ -146,6 +166,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -161,6 +188,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/mobile'
       preLoaderRoute: typeof MobileRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/cloud': {
+      id: '/_authenticated/cloud'
+      path: '/cloud'
+      fullPath: '/cloud'
+      preLoaderRoute: typeof AuthenticatedCloudRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/admin/': {
       id: '/admin/'
@@ -207,6 +241,17 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedCloudRoute: typeof AuthenticatedCloudRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedCloudRoute: AuthenticatedCloudRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 interface AdminRouteChildren {
   AdminColaboradoresRoute: typeof AdminColaboradoresRoute
   AdminRelatoriosRoute: typeof AdminRelatoriosRoute
@@ -229,6 +274,7 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
   MobileRoute: MobileRoute,
 }

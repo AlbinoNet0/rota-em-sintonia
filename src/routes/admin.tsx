@@ -3,6 +3,7 @@ import { LayoutDashboard, Users, Truck, Route as RouteIcon, BarChart3, Smartphon
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { toast } from "sonner";
+import { CloudAccountLink } from "@/components/cloud-account-link";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -52,6 +53,7 @@ function AdminLayout() {
         })}
       </ul>
       <div className="mt-auto space-y-1 border-t border-sidebar-border pt-4">
+        <CloudAccountLink />
         <Link to="/mobile" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-sidebar-accent"><Smartphone className="h-4 w-4" aria-hidden />Abrir app do colaborador</Link>
         <button onClick={() => { reset(); toast.success("Dados demonstrativos restaurados"); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-sidebar-accent"><RotateCcw className="h-4 w-4" aria-hidden />Restaurar demonstração</button>
       </div>

@@ -18,3 +18,5 @@
 - Keep registration normalization and validation in browser-safe pure helpers so equivalent plate formats cannot evade duplicate checks.
 - Print execution reports from the filtered on-screen dataset using print CSS and the browser PDF destination, avoiding a second report data source.
 - Simulated change expiration is opt-in per request, starts at device receipt with a persisted deadline, and never mutates route definitions, cached points or execution events; enforce the deadline in store responses as well as timers.
+- Cloud accounts have no profile table; private prototype snapshots use owner-scoped RLS and authenticated server functions with revision compare-and-swap, while operational state remains demonstrative and save/load is explicit.
+- Keep one root Cloud auth subscriber and the managed client-only authenticated gate; private workspace routes live under that gate and logout clears private query cache and loaded local data.

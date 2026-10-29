@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Monitor, Smartphone, ArrowRight, Route as RouteIcon, Info } from "lucide-react";
+import { CloudAccountLink } from "@/components/cloud-account-link";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -34,6 +35,7 @@ function Index() {
           <ProfileCard to="/admin" icon={Monitor} tag="Desktop" title="Administrador" text="Gestão de colaboradores, veículos, rotas, atribuições, acompanhamento e relatórios." cta="Abrir aplicação administrativa" />
           <ProfileCard to="/mobile" icon={Smartphone} tag="Android" title="Colaborador" text="Execução das rotas atribuídas, marcadores de passagem, ocorrências e sincronização offline." cta="Abrir aplicação operacional" accent />
         </div>
+        <div className="mt-6"><CloudAccountLink /></div>
 
         <div className="mt-10 flex gap-3 rounded-xl border bg-card p-4 text-sm text-muted-foreground">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />

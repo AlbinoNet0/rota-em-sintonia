@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { StoreProvider } from "../lib/store";
 import { Toaster } from "../components/ui/sonner";
 import { Button } from "../components/ui/button";
+import { CloudAccountProvider } from "../lib/cloud-account";
 
 function NotFoundComponent() {
   return (
@@ -117,10 +118,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <StoreProvider>
+      <CloudAccountProvider><StoreProvider>
         <Outlet />
         <Toaster richColors position="top-right" />
-      </StoreProvider>
+      </StoreProvider></CloudAccountProvider>
     </QueryClientProvider>
   );
 }
