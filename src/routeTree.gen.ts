@@ -11,17 +11,17 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
-import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as MobileRouteImport } from './routes/mobile'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCloudRouteImport } from './routes/_authenticated/cloud'
-import { Route as AdminIndexRouteImport } from './routes/admin.index'
-import { Route as AdminColaboradoresRouteImport } from './routes/admin.colaboradores'
-import { Route as AdminRelatoriosRouteImport } from './routes/admin.relatorios'
-import { Route as AdminVeiculosRouteImport } from './routes/admin.veiculos'
-import { Route as AdminRotasIndexRouteImport } from './routes/admin.rotas.index'
-import { Route as AdminRotasIdRouteImport } from './routes/admin.rotas.$id'
+import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
+import { Route as AuthenticatedAdminColaboradoresRouteImport } from './routes/_authenticated/admin.colaboradores'
+import { Route as AuthenticatedAdminRelatoriosRouteImport } from './routes/_authenticated/admin.relatorios'
+import { Route as AuthenticatedAdminVeiculosRouteImport } from './routes/_authenticated/admin.veiculos'
+import { Route as AuthenticatedAdminRotasIndexRouteImport } from './routes/_authenticated/admin.rotas.index'
+import { Route as AuthenticatedAdminRotasIdRouteImport } from './routes/_authenticated/admin.rotas.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -30,11 +30,6 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -52,55 +47,65 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCloudRoute = AuthenticatedCloudRouteImport.update({
   id: '/cloud',
   path: '/cloud',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
+const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
-const AdminColaboradoresRoute = AdminColaboradoresRouteImport.update({
-  id: '/colaboradores',
-  path: '/colaboradores',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminRelatoriosRoute = AdminRelatoriosRouteImport.update({
-  id: '/relatorios',
-  path: '/relatorios',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminVeiculosRoute = AdminVeiculosRouteImport.update({
-  id: '/veiculos',
-  path: '/veiculos',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminRotasIndexRoute = AdminRotasIndexRouteImport.update({
-  id: '/rotas/',
-  path: '/rotas/',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminRotasIdRoute = AdminRotasIdRouteImport.update({
-  id: '/rotas/$id',
-  path: '/rotas/$id',
-  getParentRoute: () => AdminRoute,
-} as any)
+const AuthenticatedAdminColaboradoresRoute =
+  AuthenticatedAdminColaboradoresRouteImport.update({
+    id: '/colaboradores',
+    path: '/colaboradores',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminRelatoriosRoute =
+  AuthenticatedAdminRelatoriosRouteImport.update({
+    id: '/relatorios',
+    path: '/relatorios',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminVeiculosRoute =
+  AuthenticatedAdminVeiculosRouteImport.update({
+    id: '/veiculos',
+    path: '/veiculos',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminRotasIndexRoute =
+  AuthenticatedAdminRotasIndexRouteImport.update({
+    id: '/rotas/',
+    path: '/rotas/',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminRotasIdRoute =
+  AuthenticatedAdminRotasIdRouteImport.update({
+    id: '/rotas/$id',
+    path: '/rotas/$id',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/mobile': typeof MobileRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/cloud': typeof AuthenticatedCloudRoute
-  '/admin/colaboradores': typeof AdminColaboradoresRoute
-  '/admin/relatorios': typeof AdminRelatoriosRoute
-  '/admin/veiculos': typeof AdminVeiculosRoute
-  '/admin/': typeof AdminIndexRoute
-  '/admin/rotas/$id': typeof AdminRotasIdRoute
-  '/admin/rotas/': typeof AdminRotasIndexRoute
+  '/admin/colaboradores': typeof AuthenticatedAdminColaboradoresRoute
+  '/admin/relatorios': typeof AuthenticatedAdminRelatoriosRoute
+  '/admin/veiculos': typeof AuthenticatedAdminVeiculosRoute
+  '/admin/': typeof AuthenticatedAdminIndexRoute
+  '/admin/rotas/$id': typeof AuthenticatedAdminRotasIdRoute
+  '/admin/rotas/': typeof AuthenticatedAdminRotasIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -108,37 +113,37 @@ export interface FileRoutesByTo {
   '/mobile': typeof MobileRoute
   '/reset-password': typeof ResetPasswordRoute
   '/cloud': typeof AuthenticatedCloudRoute
-  '/admin/colaboradores': typeof AdminColaboradoresRoute
-  '/admin/relatorios': typeof AdminRelatoriosRoute
-  '/admin/veiculos': typeof AdminVeiculosRoute
-  '/admin': typeof AdminIndexRoute
-  '/admin/rotas/$id': typeof AdminRotasIdRoute
-  '/admin/rotas': typeof AdminRotasIndexRoute
+  '/admin/colaboradores': typeof AuthenticatedAdminColaboradoresRoute
+  '/admin/relatorios': typeof AuthenticatedAdminRelatoriosRoute
+  '/admin/veiculos': typeof AuthenticatedAdminVeiculosRoute
+  '/admin': typeof AuthenticatedAdminIndexRoute
+  '/admin/rotas/$id': typeof AuthenticatedAdminRotasIdRoute
+  '/admin/rotas': typeof AuthenticatedAdminRotasIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
-  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/mobile': typeof MobileRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/cloud': typeof AuthenticatedCloudRoute
-  '/admin/colaboradores': typeof AdminColaboradoresRoute
-  '/admin/relatorios': typeof AdminRelatoriosRoute
-  '/admin/veiculos': typeof AdminVeiculosRoute
-  '/admin/': typeof AdminIndexRoute
-  '/admin/rotas/$id': typeof AdminRotasIdRoute
-  '/admin/rotas/': typeof AdminRotasIndexRoute
+  '/_authenticated/admin/colaboradores': typeof AuthenticatedAdminColaboradoresRoute
+  '/_authenticated/admin/relatorios': typeof AuthenticatedAdminRelatoriosRoute
+  '/_authenticated/admin/veiculos': typeof AuthenticatedAdminVeiculosRoute
+  '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
+  '/_authenticated/admin/rotas/$id': typeof AuthenticatedAdminRotasIdRoute
+  '/_authenticated/admin/rotas/': typeof AuthenticatedAdminRotasIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/admin'
     | '/auth'
     | '/mobile'
     | '/reset-password'
+    | '/admin'
     | '/cloud'
     | '/admin/colaboradores'
     | '/admin/relatorios'
@@ -163,23 +168,22 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
-    | '/admin'
     | '/auth'
     | '/mobile'
     | '/reset-password'
+    | '/_authenticated/admin'
     | '/_authenticated/cloud'
-    | '/admin/colaboradores'
-    | '/admin/relatorios'
-    | '/admin/veiculos'
-    | '/admin/'
-    | '/admin/rotas/$id'
-    | '/admin/rotas/'
+    | '/_authenticated/admin/colaboradores'
+    | '/_authenticated/admin/relatorios'
+    | '/_authenticated/admin/veiculos'
+    | '/_authenticated/admin/'
+    | '/_authenticated/admin/rotas/$id'
+    | '/_authenticated/admin/rotas/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
-  AdminRoute: typeof AdminRouteWithChildren
   AuthRoute: typeof AuthRoute
   MobileRoute: typeof MobileRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -199,13 +203,6 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -229,6 +226,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/cloud': {
       id: '/_authenticated/cloud'
       path: '/cloud'
@@ -236,86 +240,88 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCloudRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/admin/': {
-      id: '/admin/'
+    '/_authenticated/admin/': {
+      id: '/_authenticated/admin/'
       path: '/'
       fullPath: '/admin/'
-      preLoaderRoute: typeof AdminIndexRouteImport
-      parentRoute: typeof AdminRoute
+      preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/admin/colaboradores': {
-      id: '/admin/colaboradores'
+    '/_authenticated/admin/colaboradores': {
+      id: '/_authenticated/admin/colaboradores'
       path: '/colaboradores'
       fullPath: '/admin/colaboradores'
-      preLoaderRoute: typeof AdminColaboradoresRouteImport
-      parentRoute: typeof AdminRoute
+      preLoaderRoute: typeof AuthenticatedAdminColaboradoresRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/admin/relatorios': {
-      id: '/admin/relatorios'
+    '/_authenticated/admin/relatorios': {
+      id: '/_authenticated/admin/relatorios'
       path: '/relatorios'
       fullPath: '/admin/relatorios'
-      preLoaderRoute: typeof AdminRelatoriosRouteImport
-      parentRoute: typeof AdminRoute
+      preLoaderRoute: typeof AuthenticatedAdminRelatoriosRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/admin/veiculos': {
-      id: '/admin/veiculos'
+    '/_authenticated/admin/veiculos': {
+      id: '/_authenticated/admin/veiculos'
       path: '/veiculos'
       fullPath: '/admin/veiculos'
-      preLoaderRoute: typeof AdminVeiculosRouteImport
-      parentRoute: typeof AdminRoute
+      preLoaderRoute: typeof AuthenticatedAdminVeiculosRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/admin/rotas/': {
-      id: '/admin/rotas/'
+    '/_authenticated/admin/rotas/': {
+      id: '/_authenticated/admin/rotas/'
       path: '/rotas'
       fullPath: '/admin/rotas/'
-      preLoaderRoute: typeof AdminRotasIndexRouteImport
-      parentRoute: typeof AdminRoute
+      preLoaderRoute: typeof AuthenticatedAdminRotasIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/admin/rotas/$id': {
-      id: '/admin/rotas/$id'
+    '/_authenticated/admin/rotas/$id': {
+      id: '/_authenticated/admin/rotas/$id'
       path: '/rotas/$id'
       fullPath: '/admin/rotas/$id'
-      preLoaderRoute: typeof AdminRotasIdRouteImport
-      parentRoute: typeof AdminRoute
+      preLoaderRoute: typeof AuthenticatedAdminRotasIdRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
     }
   }
 }
 
+interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminColaboradoresRoute: typeof AuthenticatedAdminColaboradoresRoute
+  AuthenticatedAdminRelatoriosRoute: typeof AuthenticatedAdminRelatoriosRoute
+  AuthenticatedAdminVeiculosRoute: typeof AuthenticatedAdminVeiculosRoute
+  AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
+  AuthenticatedAdminRotasIdRoute: typeof AuthenticatedAdminRotasIdRoute
+  AuthenticatedAdminRotasIndexRoute: typeof AuthenticatedAdminRotasIndexRoute
+}
+
+const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminColaboradoresRoute: AuthenticatedAdminColaboradoresRoute,
+  AuthenticatedAdminRelatoriosRoute: AuthenticatedAdminRelatoriosRoute,
+  AuthenticatedAdminVeiculosRoute: AuthenticatedAdminVeiculosRoute,
+  AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+  AuthenticatedAdminRotasIdRoute: AuthenticatedAdminRotasIdRoute,
+  AuthenticatedAdminRotasIndexRoute: AuthenticatedAdminRotasIndexRoute,
+}
+
+const AuthenticatedAdminRouteWithChildren =
+  AuthenticatedAdminRoute._addFileChildren(AuthenticatedAdminRouteChildren)
+
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedCloudRoute: typeof AuthenticatedCloudRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedCloudRoute: AuthenticatedCloudRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
-interface AdminRouteChildren {
-  AdminColaboradoresRoute: typeof AdminColaboradoresRoute
-  AdminRelatoriosRoute: typeof AdminRelatoriosRoute
-  AdminVeiculosRoute: typeof AdminVeiculosRoute
-  AdminIndexRoute: typeof AdminIndexRoute
-  AdminRotasIdRoute: typeof AdminRotasIdRoute
-  AdminRotasIndexRoute: typeof AdminRotasIndexRoute
-}
-
-const AdminRouteChildren: AdminRouteChildren = {
-  AdminColaboradoresRoute: AdminColaboradoresRoute,
-  AdminRelatoriosRoute: AdminRelatoriosRoute,
-  AdminVeiculosRoute: AdminVeiculosRoute,
-  AdminIndexRoute: AdminIndexRoute,
-  AdminRotasIdRoute: AdminRotasIdRoute,
-  AdminRotasIndexRoute: AdminRotasIndexRoute,
-}
-
-const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
-  AdminRoute: AdminRouteWithChildren,
   AuthRoute: AuthRoute,
   MobileRoute: MobileRoute,
   ResetPasswordRoute: ResetPasswordRoute,
