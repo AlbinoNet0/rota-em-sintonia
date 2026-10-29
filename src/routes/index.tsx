@@ -31,13 +31,12 @@ function Index() {
             <RouteIcon className="h-6 w-6" aria-hidden />
           </span>
           <div>
-            <p className="text-sm font-semibold text-accent-strong">Protótipo de referência</p>
             <h1 className="text-2xl font-bold md:text-3xl">Sistema de Gerenciamento de Rotas</h1>
           </div>
         </div>
         <p className="mt-6 max-w-2xl text-lg text-muted-foreground">
           Duas aplicações integradas ao mesmo ambiente central. Escolha um perfil para explorar a experiência
-          correspondente — os dados demonstrativos são compartilhados entre as duas.
+          correspondente.
         </p>
 
         <div className="mt-10 grid gap-5 md:grid-cols-2">
