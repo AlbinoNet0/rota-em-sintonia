@@ -1,5 +1,8 @@
 # Development roadmap
 
+- [ ] Remove source comments from app-owned editable code, preserving generated files.
+- [ ] Android APK request — native APK packaging is outside the supported web environment; offer Android home-screen installation.
+
 - [ ] Add validated username profiles, email verification and secure password recovery.
 - [ ] Protect administration with explicit roles and server-side checks; add role management.
 - [ ] Offer optional TOTP MFA and session revocation.

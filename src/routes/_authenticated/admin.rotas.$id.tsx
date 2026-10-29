@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { PointEditor } from "@/components/point-editor";
 import { EventList } from "@/components/event-list";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-export const Route = createFileRoute("/admin/rotas/$id")({ head: () => pageHead("Acompanhamento da rota", "Execução, marcadores recebidos, ocorrências e alterações confirmadas pelo aplicativo operacional."), component: Detail });
+export const Route = createFileRoute("/_authenticated/admin/rotas/$id")({ head: () => pageHead("Acompanhamento da rota", "Execução, marcadores recebidos, ocorrências e alterações confirmadas pelo aplicativo operacional."), component: Detail });
 function Detail() {
   const { id } = Route.useParams();
   const { state, createChange, transmitChange, expireChange } = useStore();
