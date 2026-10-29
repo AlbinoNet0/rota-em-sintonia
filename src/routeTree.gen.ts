@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as MobileRouteImport } from './routes/mobile'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedCloudRouteImport } from './routes/_authenticated/cloud'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminColaboradoresRouteImport } from './routes/admin.colaboradores'
@@ -35,9 +37,19 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MobileRoute = MobileRouteImport.update({
   id: '/mobile',
   path: '/mobile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedCloudRoute = AuthenticatedCloudRouteImport.update({
@@ -79,7 +91,9 @@ const AdminRotasIdRoute = AdminRotasIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/auth': typeof AuthRoute
   '/mobile': typeof MobileRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/cloud': typeof AuthenticatedCloudRoute
   '/admin/colaboradores': typeof AdminColaboradoresRoute
   '/admin/relatorios': typeof AdminRelatoriosRoute
@@ -90,7 +104,9 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
   '/mobile': typeof MobileRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/cloud': typeof AuthenticatedCloudRoute
   '/admin/colaboradores': typeof AdminColaboradoresRoute
   '/admin/relatorios': typeof AdminRelatoriosRoute
@@ -104,7 +120,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/auth': typeof AuthRoute
   '/mobile': typeof MobileRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/cloud': typeof AuthenticatedCloudRoute
   '/admin/colaboradores': typeof AdminColaboradoresRoute
   '/admin/relatorios': typeof AdminRelatoriosRoute
@@ -118,7 +136,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/auth'
     | '/mobile'
+    | '/reset-password'
     | '/cloud'
     | '/admin/colaboradores'
     | '/admin/relatorios'
@@ -129,7 +149,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/auth'
     | '/mobile'
+    | '/reset-password'
     | '/cloud'
     | '/admin/colaboradores'
     | '/admin/relatorios'
@@ -142,7 +164,9 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/admin'
+    | '/auth'
     | '/mobile'
+    | '/reset-password'
     | '/_authenticated/cloud'
     | '/admin/colaboradores'
     | '/admin/relatorios'
@@ -156,7 +180,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
+  AuthRoute: typeof AuthRoute
   MobileRoute: typeof MobileRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -182,11 +208,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mobile': {
       id: '/mobile'
       path: '/mobile'
       fullPath: '/mobile'
       preLoaderRoute: typeof MobileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/cloud': {
@@ -276,7 +316,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
+  AuthRoute: AuthRoute,
   MobileRoute: MobileRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
