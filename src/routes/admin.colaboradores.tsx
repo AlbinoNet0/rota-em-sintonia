@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Plus, Search, Pencil, Power, Trash2, CheckCircle2, Ban } from "lucide-react";
 import { toast } from "sonner";
+import { formatPhone, formatRegistration, isValidPhone } from "@/lib/registration-rules";
 import { hasCollaboratorHistory } from "@/lib/operation-rules";
 import { useStore, type Collaborator, type CollabStatus } from "@/lib/store";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
@@ -30,7 +31,7 @@ function Page() {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"todos" | CollabStatus>("todos");
   const [form, setForm] = useState<Form | null>(null);
-  const [errors, setErrors] = useState<{ name?: string; matricula?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; matricula?: string; phone?: string }>({});
   const [confirmDel, setConfirmDel] = useState<Collaborator | null>(null);
 
   const list = state.collaborators.filter((c) => (filter === "todos" || c.status === filter) && (c.name + c.matricula).toLowerCase().includes(q.toLowerCase()));
@@ -38,13 +39,14 @@ function Page() {
 
   const save = () => {
     if (!form) return;
-    const e: { name?: string; matricula?: string } = {};
+    const e: { name?: string; matricula?: string; phone?: string } = {};
     if (form.name.trim().length < 3) e.name = "Informe o nome completo (mín. 3 caracteres).";
     if (!/^[A-Z]{2}-\d{3,5}$/.test(form.matricula.trim())) e.matricula = "Use o formato XX-0000, por exemplo OP-1100.";
     else if (state.collaborators.some((c) => c.matricula === form.matricula.trim() && c.id !== form.id)) e.matricula = "Matrícula já cadastrada.";
+    if (!isValidPhone(form.phone)) e.phone = "Informe DDD e telefone com 10 ou 11 dígitos, ou deixe em branco.";
     setErrors(e);
     if (Object.keys(e).length) return;
-    upsertCollaborator({ ...form, matricula: form.matricula.trim(), name: form.name.trim() });
+    upsertCollaborator({ ...form, phone: formatPhone(form.phone), matricula: form.matricula.trim(), name: form.name.trim() });
     toast.success(form.id ? "Cadastro atualizado (demonstração)" : "Colaborador cadastrado (demonstração)");
     setForm(null);
   };
@@ -98,8 +100,8 @@ function Page() {
           {form && (
             <div className="space-y-4">
               <Field label="Nome completo" id="f-name" error={errors.name}><input id="f-name" aria-invalid={!!errors.name} className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-              <Field label="Matrícula" id="f-mat" error={errors.matricula} hint="Formato XX-0000"><input id="f-mat" aria-invalid={!!errors.matricula} className={inputCls} value={form.matricula} onChange={(e) => setForm({ ...form, matricula: e.target.value.toUpperCase() })} /></Field>
-              <Field label="Telefone de contato" id="f-tel"><input id="f-tel" className={inputCls} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
+              <Field label="Matrícula" id="f-mat" error={errors.matricula} hint="Formato XX-0000"><input id="f-mat" aria-invalid={!!errors.matricula} maxLength={8} className={inputCls} value={form.matricula} onChange={(e) => setForm({ ...form, matricula: formatRegistration(e.target.value) })} /></Field>
+              <Field label="Telefone de contato (opcional)" id="f-tel" error={errors.phone}><input id="f-tel" type="tel" inputMode="tel" maxLength={15} aria-invalid={!!errors.phone} className={inputCls} value={form.phone} onChange={(e) => setForm({ ...form, phone: formatPhone(e.target.value) })} /></Field>
               <Field label="Situação" id="f-st"><select id="f-st" className={inputCls} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as CollabStatus })}><option value="ativo">Ativo</option><option value="inativo">Inativo</option></select></Field>
             </div>
           )}
