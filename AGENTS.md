@@ -18,5 +18,7 @@
 - Keep registration normalization and validation in browser-safe pure helpers so equivalent plate formats cannot evade duplicate checks.
 - Print execution reports from the filtered on-screen dataset using print CSS and the browser PDF destination, avoiding a second report data source.
 - Simulated change expiration is opt-in per request, starts at device receipt with a persisted deadline, and never mutates route definitions, cached points or execution events; enforce the deadline in store responses as well as timers.
-- Cloud accounts have no profile table; private prototype snapshots use owner-scoped RLS and authenticated server functions with revision compare-and-swap, while operational state remains demonstrative and save/load is explicit.
+- Cloud username profiles are separate from protected role rows; signup never grants administration, server middleware revalidates users and MFA, and role changes use an authorized database function with audit events to prevent privilege escalation.
+- Private prototype snapshots use owner-scoped RLS and authenticated server functions with revision compare-and-swap, while operational state remains demonstrative and save/load is explicit.
+- Administrative routes live inside the managed authenticated subtree with a server-verified role gate; account security remains accessible for second-factor challenges. Account passwords and TOTP secrets are handled by Cloud Auth, never by the demonstration store.
 - Keep one root Cloud auth subscriber and the managed client-only authenticated gate; private workspace routes live under that gate and logout clears private query cache and loaded local data.
