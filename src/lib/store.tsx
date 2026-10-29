@@ -17,17 +17,17 @@ export interface Route {
 export type SyncState = "local" | "enviado" | "confirmado" | "falha";
 export type EventType = "inicio" | "marcador" | "ocorrencia" | "localizacao" | "finalizacao";
 export interface OpEvent {
-  id: string; routeId: string; collaboratorId: string; type: EventType; pointId?: string; note?: string;
-  category?: string; coords?: { lat: number; lng: number; acc: number }; createdAt: string; sync: SyncState; confirmedAt?: string | undefined;
+  id: string; routeId: string; collaboratorId: string; type: EventType; pointId?: string | undefined; note?: string | undefined;
+  category?: string | undefined; coords?: { lat: number; lng: number; acc: number } | undefined; createdAt: string; sync: SyncState; confirmedAt?: string | undefined;
 }
 export type ChangeStatus = "criada" | "transmitida" | "recebida" | "aplicada" | "recusada" | "expirada";
 export interface ChangeRequest {
   id: string; routeId: string; description: string; newPoints: Point[];
-  status: ChangeStatus; history: { status: ChangeStatus; at: string }[]; seenByDevice?: boolean;
-  simulatedResponseSeconds?: number; expiresAt?: string;
+  status: ChangeStatus; history: { status: ChangeStatus; at: string }[]; seenByDevice?: boolean | undefined;
+  simulatedResponseSeconds?: number | undefined; expiresAt?: string | undefined;
 }
 export type LocationPerm = "nao_solicitada" | "concedida" | "negada" | "indisponivel";
-export interface MobileState { online: boolean; collaboratorId?: string | undefined; locationPerm: LocationPerm; lastRefreshAt?: string; loadedRoutes?: Route[] | undefined; simulateFailure?: boolean }
+export interface MobileState { online: boolean; collaboratorId?: string | undefined; locationPerm: LocationPerm; lastRefreshAt?: string | undefined; loadedRoutes?: Route[] | undefined; simulateFailure?: boolean | undefined }
 
 export interface AppState {
   collaborators: Collaborator[]; vehicles: Vehicle[]; routes: Route[]; events: OpEvent[]; changes: ChangeRequest[]; mobile: MobileState;
@@ -104,6 +104,7 @@ interface Ctx {
   syncPending: () => Promise<{ ok: number; fail: number }>;
   finalizeRoute: (routeId: string) => Promise<boolean>;
   reset: () => void;
+  replaceState: (next: AppState) => void;
 }
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -157,6 +158,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const ctx: Ctx = {
     state, hydrated,
+    replaceState: (next) => upd(() => next),
     upsertCollaborator: (c) => upd((s) => c.id
       ? { ...s, collaborators: s.collaborators.map((x) => (x.id === c.id ? { ...x, ...c } as Collaborator : x)) }
       : { ...s, collaborators: [...s.collaborators, { ...c, id: "c" + uid(), hasHistory: false }] }),

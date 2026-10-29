@@ -11,6 +11,7 @@ import { EventList } from "@/components/event-list";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { CloudAccountLink } from "@/components/cloud-account-link";
 export const Route = createFileRoute("/mobile")({ head: () => pageHead("Operação do colaborador", "Demonstração operacional de rotas atribuídas, passagem, ocorrências e sincronização com uso offline."), component: Mobile });
 type Tab = "routes" | "sync" | "settings";
 function Mobile() {
@@ -61,6 +62,7 @@ function Mobile() {
     {connectivity}
     <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3"><div><p className="font-semibold">{collaborator.name}</p><p className="text-xs text-muted-foreground">{collaborator.matricula} · atualização {fmtDateTime(mobile.lastRefreshAt)}</p></div><Button variant="ghost" size="icon" title="Atualizar rotas carregadas" aria-label="Atualizar rotas carregadas" disabled={!mobile.online || busy} onClick={() => { refreshMobile(); toast.success("Dados carregados no dispositivo (demonstração)"); }}><RefreshCw /></Button></div>
     <div className="px-5 py-5">
+      <div className="mb-5"><CloudAccountLink /></div>
       {!mobile.online && <div role="status" className="mb-5 border-l-4 border-warning bg-warning-soft p-3 text-sm">Disponível no dispositivo · os dados carregados podem estar desatualizados. Novos registros ficam pendentes de envio.</div>}
       {applied.length > 0 && <div role="status" className="mb-5 flex gap-2 rounded-lg bg-success-soft p-3 text-sm text-success"><CheckCircle2 className="h-5 w-5 shrink-0" /><div><strong>Alteração aplicada e confirmada</strong><p>{applied.at(-1)?.description}</p></div></div>}
       {expired.length > 0 && <div role="status" className="mb-5 border-l-4 border-warning bg-warning-soft p-3 text-sm"><strong>Solicitação encerrada sem aplicação</strong><p>{expired.at(-1)?.description} · sequência da rota preservada.</p></div>}

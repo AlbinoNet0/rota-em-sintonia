@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1793275563721,
+      "tag": "0000_private_prototype_workspaces",
+      "breakpoints": true
+    }
+  ]
 }
