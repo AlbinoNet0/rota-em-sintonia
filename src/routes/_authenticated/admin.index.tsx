@@ -1,22 +1,28 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  ClipboardCheck,
+  History,
+  MapPinCheck,
   PlayCircle,
   UserCheck,
-  AlertTriangle,
-  ClipboardCheck,
-  MapPinCheck,
-  ArrowRight,
 } from "lucide-react";
 import { useStore, fmtDateTime, fmtDuration } from "@/lib/store";
 import { overviewIndicators } from "@/features/dashboard/overview-indicators";
+import { splitDashboardRoutes } from "@/features/dashboard/dashboard-routes";
 import { PageHeader } from "@/components/admin-ui";
-import { DemoTag, SyncPill, RoutePill } from "@/components/status";
+import { DemoTag, RoutePill, SyncPill } from "@/components/status";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   head: () => ({
     meta: [
       { title: "Visão geral — Painel administrativo" },
-      { name: "description", content: "Panorama demonstrativo de rotas, colaboradores, ocorrências e marcadores." },
+      {
+        name: "description",
+        content: "Resumo operacional e acompanhamento das rotas do protótipo.",
+      },
       { property: "og:title", content: "Visão geral — Painel administrativo" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -33,45 +39,49 @@ const typeLabel = {
   finalizacao: "Finalização",
 } as const;
 
-const card = "rounded-xl border border-foreground/15 bg-card p-5 shadow-[0_2px_12px_rgba(0,0,0,0.045)]";
+const surface =
+  "rounded-xl border border-foreground/15 bg-card shadow-[0_2px_12px_rgba(0,0,0,0.04)]";
 
 function Overview() {
   const { state } = useStore();
-  const { routes, events, collaborators } = state;
+  const { routes, collaborators, vehicles, events } = state;
   const indicators = overviewIndicators(state);
-  const known = events.filter((e) => e.sync === "enviado" || e.sync === "confirmado");
-  const recent = [...known].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8);
-  const executions = routes.filter((r) => r.startedAt);
-  const name = (id?: string) => collaborators.find((c) => c.id === id)?.name ?? "Não identificado";
+  const { active, history } = splitDashboardRoutes(routes);
+  const known = events.filter(
+    (event) => event.sync === "enviado" || event.sync === "confirmado",
+  );
+  const recent = [...known]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 8);
+  const collaboratorById = new Map(
+    collaborators.map((collaborator) => [collaborator.id, collaborator]),
+  );
+  const vehicleById = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
 
   const summary = [
     {
       label: "Rotas em andamento",
       value: indicators.routesInProgress,
       icon: PlayCircle,
-      tone: "bg-primary-soft text-primary-strong",
-      hint: "Execuções atualmente abertas",
+      accent: "text-primary-strong",
     },
     {
       label: "Colaboradores disponíveis",
       value: indicators.availableCollaborators,
       icon: UserCheck,
-      tone: "bg-accent-soft text-accent-strong",
-      hint: "Ativos sem rota atribuída ou em andamento",
+      accent: "text-accent-strong",
     },
     {
       label: "Ocorrências",
       value: indicators.incidents,
       icon: AlertTriangle,
-      tone: "bg-warning-soft text-warning",
-      hint: "Ocorrências conhecidas pelo ambiente central",
+      accent: "text-warning",
     },
     {
-      label: "Rotas com informações pendentes de validação",
+      label: "Dados a validar",
       value: indicators.routesPendingValidation,
       icon: ClipboardCheck,
-      tone: "bg-muted text-foreground",
-      hint: "Rotas distintas com confirmações ou alterações pendentes (simulado)",
+      accent: "text-foreground",
     },
   ];
 
@@ -81,124 +91,226 @@ function Overview() {
         title="Visão geral"
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
-            Situação conhecida pelo ambiente central <DemoTag />
+            Acompanhamento das operações <DemoTag />
           </span>
         }
       />
 
-      <section
-        aria-labelledby="panorama-geral"
-        className="overflow-hidden rounded-xl border border-foreground/15 bg-card shadow-[0_2px_12px_rgba(0,0,0,0.045)]"
-      >
-        <div className="border-b border-foreground/10 px-5 py-4">
-          <h2 id="panorama-geral" className="text-lg font-bold">Panorama geral</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Indicadores operacionais do protótipo</p>
-        </div>
-        <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
-          {summary.map((s) => (
-            <div key={s.label} className="flex flex-col rounded-lg border border-foreground/10 bg-surface-2/40 p-4">
-              <span className={"grid h-10 w-10 place-items-center rounded-lg " + s.tone}>
-                <s.icon className="h-5 w-5" aria-hidden />
-              </span>
-              <p className="mt-4 font-display text-3xl font-bold tabular-nums">{s.value}</p>
-              <h3 className="mt-1 text-sm font-semibold leading-snug">{s.label}</h3>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{s.hint}</p>
+      <section aria-label="Panorama geral" className={surface + " overflow-hidden"}>
+        <dl className="grid grid-cols-2 md:grid-cols-4">
+          {summary.map((item, index) => (
+            <div
+              key={item.label}
+              className={
+                "min-w-0 px-4 py-4 md:px-5 " +
+                (index === 0
+                  ? "border-b border-r border-foreground/10 md:border-b-0"
+                  : index === 1
+                    ? "border-b border-foreground/10 md:border-b-0 md:border-r"
+                    : index === 2
+                      ? "border-r border-foreground/10"
+                      : "")
+              }
+            >
+              <dt className="flex items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm">
+                <item.icon
+                  className={"h-4 w-4 shrink-0 " + item.accent}
+                  aria-hidden
+                />
+                {item.label}
+              </dt>
+              <dd className="mt-2 font-display text-3xl font-bold tabular-nums leading-none">
+                {item.value}
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
       </section>
 
-      <p className="mt-3 text-xs text-muted-foreground">
-        Eventos somente locais não entram nas contagens até serem transmitidos.
-        Validações e confirmações continuam simuladas; não são indicadores oficiais.
-      </p>
+      <section aria-labelledby="rotas-atuais" className="mt-7">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="rotas-atuais" className="text-xl font-bold">
+              Rotas
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {active.length} rota{active.length === 1 ? "" : "s"} em aberto ou em preparação
+            </p>
+          </div>
+          <Link
+            to="/admin/rotas"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+          >
+            Gerenciar rotas <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </div>
 
-      <div className="mt-7 grid gap-5 lg:grid-cols-12">
-        <section className={card + " lg:col-span-4"} aria-labelledby="marcadores">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-lg bg-success-soft text-success">
-              <MapPinCheck className="h-5 w-5" aria-hidden />
+        {active.length === 0 ? (
+          <div className={surface + " p-6 text-sm text-muted-foreground"}>
+            Nenhuma rota aberta ou em preparação.
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            {active.map((route) => {
+              const collaborator = route.collaboratorId
+                ? collaboratorById.get(route.collaboratorId)
+                : undefined;
+              const vehicle = route.vehicleId
+                ? vehicleById.get(route.vehicleId)
+                : undefined;
+              const markers = known.filter(
+                (event) => event.routeId === route.id && event.type === "marcador",
+              ).length;
+
+              return (
+                <article key={route.id} className={surface + " flex min-w-0 flex-col p-5"}>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-bold text-foreground">{route.code}</h3>
+                      <p className="mt-0.5 text-sm text-muted-foreground">{route.name}</p>
+                    </div>
+                    <RoutePill s={route.status} />
+                  </div>
+
+                  <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-foreground/10 pt-4">
+                    <div className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">ID da rota</dt>
+                      <dd className="mt-1 break-all text-sm font-semibold">{route.id}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Número de pontos</dt>
+                      <dd className="mt-1 text-sm font-semibold tabular-nums">{route.points.length}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">Colaborador</dt>
+                      <dd className="mt-1 break-words text-sm font-semibold">
+                        {collaborator?.name ?? "Não atribuído"}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">Veículo</dt>
+                      <dd className="mt-1 text-sm font-semibold">
+                        {vehicle ? (
+                          <>
+                            <span className="block">{vehicle.plate}</span>
+                            <span className="block text-xs font-normal text-muted-foreground">
+                              {vehicle.model}
+                            </span>
+                          </>
+                        ) : (
+                          "Não atribuído"
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-foreground/10 pt-4 text-sm">
+                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                      <MapPinCheck className="h-4 w-4" aria-hidden />
+                      {markers} de {route.points.length} marcadores recebidos
+                    </span>
+                    <Link
+                      to="/admin/rotas/$id"
+                      params={{ id: route.id }}
+                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    >
+                      Ver detalhes <ArrowRight className="h-4 w-4" aria-hidden />
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <details className={surface + " group mt-10 p-4 sm:p-5"}>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm text-muted-foreground marker:hidden [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-2">
+            <History className="h-4 w-4" aria-hidden />
+            <span className="font-semibold text-foreground">Histórico</span>
+            <span>
+              · {history.length} rota{history.length === 1 ? "" : "s"} encerrada{history.length === 1 ? "" : "s"}
             </span>
-            <h2 id="marcadores" className="text-lg font-bold">Marcadores registrados</h2>
-          </div>
-          <p className="mt-5 font-display text-4xl font-bold tabular-nums">{indicators.markersRegistered}</p>
-          <p className="mt-1 text-sm text-muted-foreground">Passagens conhecidas pelo ambiente central</p>
-          <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-foreground/10 pt-4">
-            <div>
-              <dt className="text-xs text-muted-foreground">Confirmados</dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums text-success">{indicators.markersConfirmed}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Aguardando confirmação</dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums">{indicators.markersAwaiting}</dd>
-            </div>
-          </dl>
-        </section>
+          </span>
+          <span className="text-xs group-open:hidden">Exibir</span>
+          <span className="hidden text-xs group-open:inline">Recolher</span>
+        </summary>
 
-        <section className={card + " lg:col-span-8"} aria-labelledby="atividades">
-          <h2 id="atividades" className="text-lg font-bold">Atividades recentes recebidas</h2>
-          {recent.length === 0 ? (
-            <p className="mt-4 text-sm text-muted-foreground">Nenhuma atividade recebida até o momento.</p>
-          ) : (
-            <ul className="mt-4 divide-y divide-foreground/10">
-              {recent.map((e) => {
-                const r = routes.find((x) => x.id === e.routeId);
-                const pt = r?.points.find((p) => p.id === e.pointId);
-                return (
-                  <li key={e.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <p className="font-semibold">
-                        {typeLabel[e.type]}
-                        {pt && <span className="font-normal text-muted-foreground"> · {pt.name}</span>}
-                      </p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {r?.code ?? "Rota não encontrada"} {r?.name ?? ""} · {name(e.collaboratorId)} · {fmtDateTime(e.createdAt)}
-                      </p>
+        <div className="mt-5 grid gap-6 border-t border-foreground/10 pt-5 xl:grid-cols-2">
+          <section aria-labelledby="historico-rotas">
+            <h3 id="historico-rotas" className="text-sm font-semibold">
+              Rotas anteriores
+            </h3>
+            {history.length === 0 ? (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Nenhuma rota encerrada.
+              </p>
+            ) : (
+              <ul className="mt-2 divide-y divide-foreground/10">
+                {history.map((route) => (
+                  <li key={route.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                    <Link
+                      to="/admin/rotas/$id"
+                      params={{ id: route.id }}
+                      className="min-w-0 text-sm text-primary hover:underline"
+                    >
+                      <span className="font-semibold">{route.code}</span>
+                      <span className="text-muted-foreground"> · {route.name}</span>
+                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <RoutePill s={route.status} />
+                      {route.startedAt && (
+                        <span className="text-xs text-muted-foreground">
+                          {route.finishedAt
+                            ? fmtDuration(route.startedAt, route.finishedAt)
+                            : "Execução não concluída"}
+                        </span>
+                      )}
                     </div>
-                    <SyncPill s={e.sync} />
                   </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+                ))}
+              </ul>
+            )}
+          </section>
 
-        <section className={card + " lg:col-span-12"} aria-labelledby="execucoes">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="execucoes" className="text-lg font-bold">Execuções</h2>
-            <Link to="/admin/rotas" className="inline-flex items-center gap-1 text-sm font-semibold text-primary">
-              Ver todas as rotas <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </div>
-          {executions.length === 0 ? (
-            <p className="mt-4 text-sm text-muted-foreground">Nenhuma execução iniciada até o momento.</p>
-          ) : (
-            <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {executions.map((r) => (
-                <li key={r.id}>
-                  <Link
-                    to="/admin/rotas/$id"
-                    params={{ id: r.id }}
-                    className="flex h-full items-center justify-between gap-3 rounded-lg border border-foreground/10 p-3 transition hover:border-primary/50 hover:bg-surface-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold">{r.code} · {r.name}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Tempo: {r.finishedAt
-                          ? fmtDuration(r.startedAt, r.finishedAt)
-                          : r.status === "em_andamento"
-                            ? fmtDuration(r.startedAt, new Date().toISOString()) + " (parcial)"
-                            : "não concluída"}
-                      </p>
-                    </div>
-                    <RoutePill s={r.status} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+          <section aria-labelledby="historico-atividades">
+            <h3 id="historico-atividades" className="flex items-center gap-2 text-sm font-semibold">
+              <Activity className="h-4 w-4" aria-hidden />
+              Atividades recentes recebidas
+            </h3>
+            {recent.length === 0 ? (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Nenhuma atividade recebida.
+              </p>
+            ) : (
+              <ul className="mt-2 divide-y divide-foreground/10">
+                {recent.map((event) => {
+                  const route = routes.find((item) => item.id === event.routeId);
+                  return (
+                    <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                      <span className="min-w-0 text-muted-foreground">
+                        <span className="font-semibold text-foreground">
+                          {typeLabel[event.type]}
+                        </span>
+                        {" · "}
+                        {route?.code ?? "Rota indisponível"}
+                        {" · "}
+                        {fmtDateTime(event.createdAt)}
+                      </span>
+                      <SyncPill s={event.sync} />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
+        <p className="mt-5 border-t border-foreground/10 pt-4 text-xs text-muted-foreground">
+          Contagens demonstrativas. Eventos apenas locais não entram no panorama
+          até serem transmitidos; a validação continua simulada.
+        </p>
+      </details>
     </>
   );
 }
