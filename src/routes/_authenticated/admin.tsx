@@ -65,7 +65,7 @@ function AdminLayout() {
       <div className="mt-auto space-y-1 border-t border-sidebar-border pt-4">
         <CloudAccountLink />
         <Link to="/mobile" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-sidebar-accent"><Smartphone className="h-4 w-4" aria-hidden />Abrir app do colaborador</Link>
-        <button onClick={() => { reset(); toast.success("Dados demonstrativos restaurados"); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-sidebar-accent"><RotateCcw className="h-4 w-4" aria-hidden />Restaurar demonstração</button>
+        <button onClick={() => { reset(); toast.success("Dados iniciais restaurados"); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-sidebar-accent"><RotateCcw className="h-4 w-4" aria-hidden />Restaurar dados iniciais</button>
       </div>
     </nav>
   );
@@ -82,7 +82,7 @@ function AdminLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-card/90 px-4 backdrop-blur md:px-8">
           <button className="rounded-md p-2 hover:bg-muted lg:hidden" aria-label={open ? "Fechar menu" : "Abrir menu"} onClick={() => setOpen(!open)}>{open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
-          <span className="hidden text-sm text-muted-foreground sm:inline">Aplicação Desktop Administrativa · protótipo</span>
+          <span className="hidden text-sm text-muted-foreground sm:inline">Administração de rotas</span>
           <div className="ml-auto flex items-center gap-3">
             <div className="text-right leading-tight">
               <p className="text-sm font-semibold">{accountAccess.username}</p>

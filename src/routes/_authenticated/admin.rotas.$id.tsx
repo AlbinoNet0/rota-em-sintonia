@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useStore, fmtDateTime, fmtDuration, type Point } from "@/lib/store";
 import { pageHead } from "@/lib/page-head";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
-import { DemoTag, RoutePill, ChangePill, changeLabel, EmptyState } from "@/components/status";
+import { RoutePill, ChangePill, changeLabel, EmptyState } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { PointEditor } from "@/components/point-editor";
 import { EventList } from "@/components/event-list";
@@ -26,7 +26,7 @@ function Detail() {
   const pending = changes.some((c) => ["criada", "transmitida", "recebida"].includes(c.status));
   return <>
     <Button asChild variant="link" className="mb-4 px-0"><Link to="/admin/rotas"><ArrowLeft />Rotas e atribuições</Link></Button>
-    <PageHeader title={`${route.code} · ${route.name}`} subtitle={<div className="mt-2 flex flex-wrap gap-2"><RoutePill s={route.status} /><DemoTag /></div>} actions={route.status === "em_andamento" && <Button disabled={pending} onClick={() => { setPoints(route.points.map((p) => ({ ...p }))); setDescription(""); setResponseSeconds("0"); setError(""); setEditing(true); }}><FileEdit />Solicitar alteração</Button>} />
+    <PageHeader title={`${route.code} · ${route.name}`} subtitle={<div className="mt-2 flex flex-wrap gap-2"><RoutePill s={route.status} /></div>} actions={route.status === "em_andamento" && <Button disabled={pending} onClick={() => { setPoints(route.points.map((p) => ({ ...p }))); setDescription(""); setResponseSeconds("0"); setError(""); setEditing(true); }}><FileEdit />Solicitar alteração</Button>} />
     <dl className="mb-8 grid gap-5 border-y py-5 sm:grid-cols-2 xl:grid-cols-4">{[
       ["Responsável", state.collaborators.find((c) => c.id === route.collaboratorId)?.name ?? "Não atribuído"],
       ["Veículo", state.vehicles.find((v) => v.id === route.vehicleId)?.plate ?? "Não associado"],
