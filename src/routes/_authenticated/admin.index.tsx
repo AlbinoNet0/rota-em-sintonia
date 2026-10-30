@@ -39,23 +39,16 @@ const typeLabel = {
   finalizacao: "Finalização",
 } as const;
 
-const surface =
-  "rounded-xl border border-foreground/15 bg-card shadow-[0_2px_12px_rgba(0,0,0,0.04)]";
+const surface = "rounded-xl border-2 border-foreground/20 bg-card shadow-[0_4px_14px_rgba(0,0,0,0.06)]";
 
 function Overview() {
   const { state } = useStore();
   const { routes, collaborators, vehicles, events } = state;
   const indicators = overviewIndicators(state);
   const { active, history } = splitDashboardRoutes(routes);
-  const known = events.filter(
-    (event) => event.sync === "enviado" || event.sync === "confirmado",
-  );
-  const recent = [...known]
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 8);
-  const collaboratorById = new Map(
-    collaborators.map((collaborator) => [collaborator.id, collaborator]),
-  );
+  const known = events.filter((event) => event.sync === "enviado" || event.sync === "confirmado");
+  const recent = [...known].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8);
+  const collaboratorById = new Map(collaborators.map((collaborator) => [collaborator.id, collaborator]));
   const vehicleById = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
 
   const summary = [
@@ -113,15 +106,10 @@ function Overview() {
               }
             >
               <dt className="flex items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm">
-                <item.icon
-                  className={"h-4 w-4 shrink-0 " + item.accent}
-                  aria-hidden
-                />
+                <item.icon className={"h-4 w-4 shrink-0 " + item.accent} aria-hidden />
                 {item.label}
               </dt>
-              <dd className="mt-2 font-display text-3xl font-bold tabular-nums leading-none">
-                {item.value}
-              </dd>
+              <dd className="mt-2 font-display text-3xl font-bold tabular-nums leading-none">{item.value}</dd>
             </div>
           ))}
         </dl>
@@ -146,21 +134,13 @@ function Overview() {
         </div>
 
         {active.length === 0 ? (
-          <div className={surface + " p-6 text-sm text-muted-foreground"}>
-            Nenhuma rota aberta ou em preparação.
-          </div>
+          <div className={surface + " p-6 text-sm text-muted-foreground"}>Nenhuma rota aberta ou em preparação.</div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {active.map((route) => {
-              const collaborator = route.collaboratorId
-                ? collaboratorById.get(route.collaboratorId)
-                : undefined;
-              const vehicle = route.vehicleId
-                ? vehicleById.get(route.vehicleId)
-                : undefined;
-              const markers = known.filter(
-                (event) => event.routeId === route.id && event.type === "marcador",
-              ).length;
+              const collaborator = route.collaboratorId ? collaboratorById.get(route.collaboratorId) : undefined;
+              const vehicle = route.vehicleId ? vehicleById.get(route.vehicleId) : undefined;
+              const markers = known.filter((event) => event.routeId === route.id && event.type === "marcador").length;
 
               return (
                 <article key={route.id} className={surface + " flex min-w-0 flex-col p-5"}>
@@ -193,9 +173,7 @@ function Overview() {
                         {vehicle ? (
                           <>
                             <span className="block">{vehicle.plate}</span>
-                            <span className="block text-xs font-normal text-muted-foreground">
-                              {vehicle.model}
-                            </span>
+                            <span className="block text-xs font-normal text-muted-foreground">{vehicle.model}</span>
                           </>
                         ) : (
                           "Não atribuído"
@@ -243,9 +221,7 @@ function Overview() {
               Rotas anteriores
             </h3>
             {history.length === 0 ? (
-              <p className="mt-3 text-sm text-muted-foreground">
-                Nenhuma rota encerrada.
-              </p>
+              <p className="mt-3 text-sm text-muted-foreground">Nenhuma rota encerrada.</p>
             ) : (
               <ul className="mt-2 divide-y divide-foreground/10">
                 {history.map((route) => (
@@ -262,9 +238,7 @@ function Overview() {
                       <RoutePill s={route.status} />
                       {route.startedAt && (
                         <span className="text-xs text-muted-foreground">
-                          {route.finishedAt
-                            ? fmtDuration(route.startedAt, route.finishedAt)
-                            : "Execução não concluída"}
+                          {route.finishedAt ? fmtDuration(route.startedAt, route.finishedAt) : "Execução não concluída"}
                         </span>
                       )}
                     </div>
@@ -280,9 +254,7 @@ function Overview() {
               Atividades recentes recebidas
             </h3>
             {recent.length === 0 ? (
-              <p className="mt-3 text-sm text-muted-foreground">
-                Nenhuma atividade recebida.
-              </p>
+              <p className="mt-3 text-sm text-muted-foreground">Nenhuma atividade recebida.</p>
             ) : (
               <ul className="mt-2 divide-y divide-foreground/10">
                 {recent.map((event) => {
@@ -290,9 +262,7 @@ function Overview() {
                   return (
                     <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                       <span className="min-w-0 text-muted-foreground">
-                        <span className="font-semibold text-foreground">
-                          {typeLabel[event.type]}
-                        </span>
+                        <span className="font-semibold text-foreground">{typeLabel[event.type]}</span>
                         {" · "}
                         {route?.code ?? "Rota indisponível"}
                         {" · "}
@@ -307,8 +277,8 @@ function Overview() {
           </section>
         </div>
         <p className="mt-5 border-t border-foreground/10 pt-4 text-xs text-muted-foreground">
-          Contagens demonstrativas. Eventos apenas locais não entram no panorama
-          até serem transmitidos; a validação continua simulada.
+          Contagens demonstrativas. Eventos apenas locais não entram no panorama até serem transmitidos; a validação
+          continua simulada.
         </p>
       </details>
     </>
