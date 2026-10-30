@@ -61,7 +61,7 @@ function SecurityPage() {
         const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: parsed.data }); if (error) throw error;
         setCode(""); setPending(null); await refreshFactors(); setVerified(true); await queryClient.invalidateQueries();
         const access = await accessFn(); setMessage("Código confirmado.");
-        if (initial.access.mfaRequired) await navigate({ to: access.isAdmin ? "/admin" : "/cloud", replace: true });
+        if (initial.access.mfaRequired) await navigate({ to: "/", replace: true });
       }); }}><Field id="mfa-code" label="Código do autenticador"><input id="mfa-code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} onChange={(e) => setCode(e.target.value)} className={inputCls} /></Field><div className="flex flex-wrap gap-3"><Button type="submit" disabled={busy}>Confirmar código</Button>{pending && <Button variant="outline" disabled={busy} onClick={() => action(async () => { const { error } = await supabase.auth.mfa.unenroll({ factorId: pending.id }); if (error) throw error; setPending(null); setCode(""); await refreshFactors(); })}>Cancelar ativação</Button>}</div></form>}
       {confirmed && verified && <Button variant="outline" className="mt-4" disabled={busy} onClick={() => action(async () => {
         if (!window.confirm("Desativar a verificação em duas etapas?")) return;

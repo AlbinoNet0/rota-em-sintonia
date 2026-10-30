@@ -17,7 +17,11 @@ describe("App routing", () => {
   });
   it("keeps demonstration and recovery publicly reachable", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
-    for (const path of ["/mobile", "/auth", "/reset-password"]) expect(router.matchRoutes(path).some((m) => m.routeId === "/_authenticated")).toBe(false);
+    for (const path of ["/auth", "/reset-password"]) expect(router.matchRoutes(path).some((m) => m.routeId === "/_authenticated")).toBe(false);
+  });
+  it("protects the operational screen", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    expect(router.matchRoutes("/mobile").some((m) => m.routeId === "/_authenticated")).toBe(true);
   });
   it("matches a page for / instead of falling back to not found", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
