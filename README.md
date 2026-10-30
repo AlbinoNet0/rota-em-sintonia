@@ -1,5 +1,8 @@
 # Rota Em Sintonia
 
+> **Atualização da arquitetura (30/10/2026):** a entrada do protótipo utiliza login central e permissões verificadas no Supabase, em vez da antiga escolha pública de perfil descrita nos requisitos históricos abaixo. A Visão Geral atualizada oferece quatro indicadores no Panorama geral e um card separado de marcadores. Consulte [Arquitetura](docs/ARQUITETURA.md) e [Backups](docs/BACKUP_E_RECUPERACAO.md).
+
+
 Crie um protótipo web navegável, funcional e visualmente refinado para o Sistema de Gerenciamento de Rotas, usando os requisitos abaixo como fonte de verdade.
 
 ## 1. Conceito principal: duas aplicações integradas
