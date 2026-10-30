@@ -6,7 +6,7 @@ import { useStore, newPointId, type Route as RouteData, type Point } from "@/lib
 import { pageHead } from "@/lib/page-head";
 import { canEditRoute } from "@/lib/operation-rules";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
-import { RoutePill, routeLabel, DemoTag, EmptyState } from "@/components/status";
+import { RoutePill, routeLabel, EmptyState } from "@/components/status";
 import { PointEditor } from "@/components/point-editor";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -30,10 +30,10 @@ function RoutesPage() {
     if (state.routes.some((r) => r.code.toLowerCase() === form.code.trim().toLowerCase() && r.id !== form.id)) { setError("Este código já pertence a outra rota."); return; }
     if (!form.points.length || form.points.some((p) => !p.name.trim() || !p.address.trim())) { setError("Adicione ao menos um ponto e preencha nome e endereço de todos os pontos."); return; }
     upsertRoute({ ...form, code: form.code.trim(), name: form.name.trim(), points: form.points.map((p) => ({ ...p, name: p.name.trim(), address: p.address.trim() })) });
-    setForm(null); toast.success("Definição da rota salva (demonstração)");
+    setForm(null); toast.success("Definição da rota salva");
   }
   return <>
-    <PageHeader title="Rotas e atribuições" subtitle={<DemoTag />} actions={<Button onClick={() => { setError(""); setForm({ code: "", name: "", points: [{ id: newPointId(), name: "", address: "" }] }); }}><Plus />Nova rota</Button>} />
+    <PageHeader title="Rotas e atribuições" subtitle="Definição, sequência de pontos e atribuições" actions={<Button onClick={() => { setError(""); setForm({ code: "", name: "", points: [{ id: newPointId(), name: "", address: "" }] }); }}><Plus />Nova rota</Button>} />
     <div className="mb-6 flex flex-wrap gap-3">
       <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><input aria-label="Buscar rota" className={inputCls + " pl-9"} placeholder="Buscar por código ou nome" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <select aria-label="Filtrar estado da rota" className={inputCls + " sm:w-auto"} value={status} onChange={(e) => setStatus(e.target.value)}><option value="todos">Todos os estados</option>{Object.entries(routeLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
@@ -48,14 +48,14 @@ function RoutesPage() {
         </div>
       </article>;
     })}</div>}
-    <Dialog open={!!form} onOpenChange={(open) => !open && setForm(null)}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>{form?.id ? "Editar rota" : "Nova rota"}</DialogTitle><DialogDescription>Definição administrativa · dados demonstrativos</DialogDescription></DialogHeader>
+    <Dialog open={!!form} onOpenChange={(open) => !open && setForm(null)}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>{form?.id ? "Editar rota" : "Nova rota"}</DialogTitle><DialogDescription>Definição e sequência dos pontos da rota</DialogDescription></DialogHeader>
       {form && <div className="space-y-4"><div className="grid gap-4 sm:grid-cols-2"><Field id="route-code" label="Código"><input id="route-code" className={inputCls} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} /></Field><Field id="route-name" label="Nome da rota"><input id="route-name" className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field></div><h3 className="font-semibold">Sequência de pontos</h3><PointEditor points={form.points} onChange={(points) => setForm({ ...form, points })} /></div>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}<DialogFooter><Button variant="outline" onClick={() => setForm(null)}>Cancelar</Button><Button onClick={save}>Salvar rota</Button></DialogFooter>
     </DialogContent></Dialog>
     <Dialog open={!!assignment} onOpenChange={(open) => !open && setAssignment(null)}><DialogContent><DialogHeader><DialogTitle>Atribuir {assignment?.code}</DialogTitle><DialogDescription>{assignment?.name}</DialogDescription></DialogHeader>
       <Field id="assign-c" label="Colaborador"><select id="assign-c" className={inputCls} value={collaboratorId} onChange={(e) => setCollaborator(e.target.value)}><option value="">Sem atribuição</option>{state.collaborators.filter((c) => c.status === "ativo").map((c) => <option key={c.id} value={c.id}>{c.name} · {c.matricula}</option>)}</select></Field>
       <Field id="assign-v" label="Veículo (opcional)"><select id="assign-v" className={inputCls} value={vehicleId} onChange={(e) => setVehicle(e.target.value)}><option value="">Sem veículo</option>{state.vehicles.filter((v) => v.status === "disponivel" || v.id === assignment?.vehicleId).map((v) => <option key={v.id} value={v.id}>{v.plate} · {v.model}</option>)}</select></Field>
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}<DialogFooter><Button variant="outline" onClick={() => setAssignment(null)}>Cancelar</Button><Button onClick={() => { if (!assignment) return; if (!assignRoute(assignment.id, collaboratorId || undefined, vehicleId || undefined)) { setError("A atribuição não está mais disponível. Confira o estado da rota, do colaborador e do veículo."); return; } setAssignment(null); toast.success("Atribuição atualizada (demonstração)"); }}>Salvar atribuição</Button></DialogFooter>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}<DialogFooter><Button variant="outline" onClick={() => setAssignment(null)}>Cancelar</Button><Button onClick={() => { if (!assignment) return; if (!assignRoute(assignment.id, collaboratorId || undefined, vehicleId || undefined)) { setError("A atribuição não está mais disponível. Confira o estado da rota, do colaborador e do veículo."); return; } setAssignment(null); toast.success("Atribuição atualizada"); }}>Salvar atribuição</Button></DialogFooter>
     </DialogContent></Dialog>
   </>;
 }

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { formatPlate, isValidPlate, normalizePlate } from "@/lib/registration-rules";
 import { useStore, type VehicleStatus } from "@/lib/store";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
-import { VehiclePill, EmptyState, DemoTag, vehicleLabel } from "@/components/status";
+import { VehiclePill, EmptyState, vehicleLabel } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 
@@ -41,13 +41,13 @@ function Page() {
     setErrors(e);
     if (Object.keys(e).length) return;
     upsertVehicle({ ...form, plate: formatPlate(form.plate), model: form.model.trim(), capacity: form.capacity.trim() });
-    toast.success(form.id ? "Veículo atualizado (demonstração)" : "Veículo cadastrado (demonstração)");
+    toast.success(form.id ? "Veículo atualizado" : "Veículo cadastrado");
     setForm(null);
   };
 
   return (
     <>
-      <PageHeader title="Veículos" subtitle={<span className="flex items-center gap-2">Frota usada nas operações <DemoTag /></span>}
+      <PageHeader title="Veículos" subtitle={<span className="flex items-center gap-2">Frota usada nas operações</span>}
         actions={<Button onClick={() => { setErrors({}); setForm({ plate: "", model: "", capacity: "", status: "disponivel" }); }}><Plus className="h-4 w-4" />Novo veículo</Button>} />
       <div className="relative mb-4 max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -76,7 +76,7 @@ function Page() {
       )}
       <Dialog open={!!form} onOpenChange={(o) => !o && setForm(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{form?.id ? "Editar veículo" : "Novo veículo"}</DialogTitle><DialogDescription>Informações fictícias para demonstração.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{form?.id ? "Editar veículo" : "Novo veículo"}</DialogTitle><DialogDescription>Informações de identificação e situação dos veículos.</DialogDescription></DialogHeader>
           {form && (
             <div className="space-y-4">
               <Field label="Placa" id="v-pl" error={errors.plate} hint="Padrão antigo ou Mercosul"><input id="v-pl" aria-invalid={!!errors.plate} aria-describedby={errors.plate ? "v-pl-err" : undefined} maxLength={9} autoCapitalize="characters" className={inputCls} value={form.plate} onChange={(e) => setForm({ ...form, plate: formatPlate(e.target.value) })} /></Field>

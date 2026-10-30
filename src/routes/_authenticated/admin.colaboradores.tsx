@@ -6,7 +6,7 @@ import { formatPhone, formatRegistration, isValidPhone } from "@/lib/registratio
 import { hasCollaboratorHistory } from "@/lib/operation-rules";
 import { useStore, type Collaborator, type CollabStatus } from "@/lib/store";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
-import { Pill, EmptyState, DemoTag } from "@/components/status";
+import { Pill, EmptyState } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 
@@ -47,13 +47,13 @@ function Page() {
     setErrors(e);
     if (Object.keys(e).length) return;
     upsertCollaborator({ ...form, phone: formatPhone(form.phone), matricula: form.matricula.trim(), name: form.name.trim() });
-    toast.success(form.id ? "Cadastro atualizado (demonstração)" : "Colaborador cadastrado (demonstração)");
+    toast.success(form.id ? "Cadastro atualizado" : "Colaborador cadastrado");
     setForm(null);
   };
 
   return (
     <>
-      <PageHeader title="Colaboradores" subtitle={<span className="flex items-center gap-2">Contas individuais de quem executa as rotas <DemoTag /></span>}
+      <PageHeader title="Colaboradores" subtitle={<span className="flex items-center gap-2">Contas individuais de quem executa as rotas</span>}
         actions={<Button onClick={() => { setErrors({}); setForm({ name: "", matricula: "", phone: "", status: "ativo" }); }}><Plus className="h-4 w-4" />Novo colaborador</Button>} />
 
       <div className="card-surface p-4">
@@ -96,7 +96,7 @@ function Page() {
 
       <Dialog open={!!form} onOpenChange={(o) => !o && setForm(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{form?.id ? "Editar colaborador" : "Novo colaborador"}</DialogTitle><DialogDescription>Use apenas dados fictícios. Senhas não são definidas nem exibidas neste protótipo.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{form?.id ? "Editar colaborador" : "Novo colaborador"}</DialogTitle><DialogDescription>Esta área gerencia os registros de colaboradores. Senhas e permissões de acesso são gerenciadas separadamente.</DialogDescription></DialogHeader>
           {form && (
             <div className="space-y-4">
               <Field label="Nome completo" id="f-name" error={errors.name}><input id="f-name" aria-invalid={!!errors.name} className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
@@ -118,7 +118,7 @@ function Page() {
             <Button variant="outline" onClick={() => setConfirmDel(null)}>Cancelar</Button>
             {confirmDel?.hasHistory
               ? <Button onClick={() => { if (confirmDel.status === "ativo") toggleCollaborator(confirmDel.id); toast.success("Conta desativada; histórico preservado"); setConfirmDel(null); }}>Desativar conta</Button>
-              : <Button variant="destructive" onClick={() => { if (!confirmDel) return; deleteCollaborator(confirmDel.id); toast.success("Cadastro removido (demonstração)"); setConfirmDel(null); }}>Excluir</Button>}
+              : <Button variant="destructive" onClick={() => { if (!confirmDel) return; deleteCollaborator(confirmDel.id); toast.success("Cadastro removido"); setConfirmDel(null); }}>Excluir</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

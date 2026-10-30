@@ -13,7 +13,7 @@ import { useStore, fmtDateTime, fmtDuration } from "@/lib/store";
 import { overviewIndicators } from "@/features/dashboard/overview-indicators";
 import { splitDashboardRoutes } from "@/features/dashboard/dashboard-routes";
 import { PageHeader } from "@/components/admin-ui";
-import { DemoTag, RoutePill, SyncPill } from "@/components/status";
+import { RoutePill, SyncPill } from "@/components/status";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   head: () => ({
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/admin/")({
       { title: "Visão geral — Painel administrativo" },
       {
         name: "description",
-        content: "Resumo operacional e acompanhamento das rotas do protótipo.",
+        content: "Resumo operacional e acompanhamento das rotas.",
       },
       { property: "og:title", content: "Visão geral — Painel administrativo" },
       { property: "og:type", content: "website" },
@@ -84,7 +84,7 @@ function Overview() {
         title="Visão geral"
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
-            Acompanhamento das operações <DemoTag />
+            Acompanhamento das operações
           </span>
         }
       />
@@ -277,7 +277,7 @@ function Overview() {
           </section>
         </div>
         <p className="mt-5 border-t border-foreground/10 pt-4 text-xs text-muted-foreground">
-          Contagens demonstrativas. Eventos apenas locais não entram no panorama até serem transmitidos; a validação
+          Eventos apenas locais não entram no panorama até serem transmitidos; a validação
           continua simulada.
         </p>
       </details>

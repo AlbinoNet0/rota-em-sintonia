@@ -77,8 +77,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Sistema de Gerenciamento de Rotas — Protótipo" },
-      { name: "description", content: "Protótipo navegável das aplicações administrativa e operacional do Sistema de Gerenciamento de Rotas." },
+      { title: "Sistema de Gerenciamento de Rotas" },
+      { name: "description", content: "Acesso às interfaces administrativa e operacional do Sistema de Gerenciamento de Rotas." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

@@ -50,7 +50,7 @@ export function ChangePill({ s }: { s: ChangeStatus }) {
   return <Pill tone={m[s][0]} icon={m[s][1]}>{changeLabel[s]}</Pill>;
 }
 
-export function DemoTag({ children = "Dados demonstrativos" }: { children?: React.ReactNode }) {
+export function DemoTag({ children = "Aviso" }: { children?: React.ReactNode }) {
   return <span className="inline-flex items-center gap-1 rounded-md border border-dashed border-accent/50 bg-accent-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-accent-strong">{children}</span>;
 }
 
