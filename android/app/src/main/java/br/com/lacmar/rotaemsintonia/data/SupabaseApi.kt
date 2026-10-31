@@ -185,7 +185,7 @@ class SupabaseApi {
             }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val raw = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use(BufferedReader::readText) }.orEmpty()
+            val raw = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { reader -> reader.readText() } }.orEmpty()
             if (status !in 200..299) {
                 val serverMessage = runCatching { JSONObject(raw).optString("message") }.getOrNull().orEmpty()
                 val message = when {
