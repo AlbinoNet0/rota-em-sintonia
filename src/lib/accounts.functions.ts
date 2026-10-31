@@ -15,18 +15,27 @@ export const readAccountAccess = createServerFn({ method: "GET" }).middleware([r
 });
 export const listAccounts = createServerFn({ method: "GET" }).middleware([requireAdministrator]).handler(async ({ context }) => {
   setResponseHeader("Cache-Control", "no-store");
-  const [profiles, roles, events] = await Promise.all([
+  const [profiles, roles, events, links, collaborators] = await Promise.all([
     context.supabase.from("profiles").select("id, username, created_at").order("created_at").limit(200),
     context.supabase.from("user_roles").select("user_id, role"),
     context.supabase.from("security_events").select("event, created_at").order("created_at", { ascending: false }).limit(30),
+    context.supabase.from("collaborator_accounts").select("user_id, collaborator_id"),
+    context.supabase.from("collaborators").select("id, name, matricula").order("name"),
   ]);
-  if (profiles.error || roles.error || events.error) throw new Error("INTERNAL: Não foi possível consultar as contas.");
-  return { accounts: (profiles.data ?? []).map((p) => ({ ...p, isAdmin: roles.data?.some((r) => r.user_id === p.id && r.role === "admin") ?? false })), events: events.data ?? [] };
+  if (profiles.error || roles.error || events.error || links.error || collaborators.error) throw new Error("INTERNAL: Não foi possível consultar as contas.");
+  return { accounts: (profiles.data ?? []).map((p) => ({ ...p, isAdmin: roles.data?.some((r) => r.user_id === p.id && r.role === "admin") ?? false, collaboratorId: links.data?.find((l) => l.user_id === p.id)?.collaborator_id ?? null })), events: events.data ?? [], collaborators: collaborators.data ?? [] };
 });
 export const setAdministrator = createServerFn({ method: "POST" }).middleware([requireAdministrator])
   .inputValidator((input: unknown) => z.object({ userId: z.string().uuid(), enabled: z.boolean() }).strict().parse(input))
   .handler(async ({ context, data }) => {
     const { error } = await context.supabase.rpc("set_account_admin", { _user_id: data.userId, _enabled: data.enabled });
     if (error) throw new Error("AUTHORIZATION: Não foi possível alterar esta permissão.");
+    return { ok: true };
+  });
+export const linkCollaborator = createServerFn({ method: "POST" }).middleware([requireAdministrator])
+  .inputValidator((input: unknown) => z.object({ userId: z.string().uuid(), collaboratorId: z.string().min(1).max(40).nullable() }).strict().parse(input))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("admin_link_collaborator", { _user_id: data.userId, _collaborator_id: data.collaboratorId as string });
+    if (error) throw new Error("AUTHORIZATION: Não foi possível alterar o vínculo.");
     return { ok: true };
   });
