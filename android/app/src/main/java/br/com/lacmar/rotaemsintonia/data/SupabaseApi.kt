@@ -188,7 +188,13 @@ class SupabaseApi {
             val raw = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { reader -> reader.readText() } }.orEmpty()
             if (status !in 200..299) {
                 val serverMessage = runCatching { JSONObject(raw).optString("message") }.getOrNull().orEmpty()
+                val safePath = path.replace(Regex("(?<=factors/)[^/]+"), "[id]")
+                val allowedMethods = connection.getHeaderField("Allow")?.takeIf(String::isNotBlank)
                 val message = when {
+                    status == 405 -> buildString {
+                        append("Método não aceito pelo servidor (HTTP 405) em $method /$safePath.")
+                        if (allowedMethods != null) append(" Métodos aceitos: $allowedMethods.")
+                    }
                     serverMessage.contains("Not linked", true) -> "Acesso operacional indisponível. Confirme com o administrador o vínculo de colaborador e a verificação MFA."
                     serverMessage.contains("Unauthorized", true) -> "Sessão expirada. Entre novamente para sincronizar."
                     serverMessage.isNotBlank() -> serverMessage
