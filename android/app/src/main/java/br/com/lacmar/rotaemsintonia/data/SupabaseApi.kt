@@ -189,7 +189,7 @@ class SupabaseApi {
             if (status !in 200..299) {
                 val serverMessage = runCatching { JSONObject(raw).optString("message") }.getOrNull().orEmpty()
                 val message = when {
-                    serverMessage.contains("Not linked", true) -> "Conta sem colaborador vinculado. Peça ao administrador para vincular seu acesso."
+                    serverMessage.contains("Not linked", true) -> "Acesso operacional indisponível. Confirme com o administrador o vínculo de colaborador e a verificação MFA."
                     serverMessage.contains("Unauthorized", true) -> "Sessão expirada. Entre novamente para sincronizar."
                     serverMessage.isNotBlank() -> serverMessage
                     else -> "Falha ao falar com o servidor (HTTP $status)."
