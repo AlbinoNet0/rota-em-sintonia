@@ -1,12 +1,11 @@
+import groovy.json.JsonOutput
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.kapt")
 }
-
-fun buildConfigString(value: String): String =
-    "\\"" + value.replace("\\\\", "\\\\\\\\").replace("\\"", "\\\\\\"") + "\\""
 
 val supabaseUrl = System.getenv("SUPABASE_URL") ?: ""
 val supabasePublishableKey = System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""
@@ -21,8 +20,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "SUPABASE_URL", buildConfigString(supabaseUrl))
-        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", buildConfigString(supabasePublishableKey))
+        buildConfigField("String", "SUPABASE_URL", JsonOutput.toJson(supabaseUrl))
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", JsonOutput.toJson(supabasePublishableKey))
     }
 
     buildFeatures {
