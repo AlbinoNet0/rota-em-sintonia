@@ -18,11 +18,8 @@ class SupabaseApi {
         parseSession(requestJson("auth/v1/token?grant_type=password", "POST", JSONObject().put("email", email.trim()).put("password", password)), null)
 
     fun verifiedTotpFactor(session: AuthSession): String? {
-        val json = requestJson("auth/v1/factors", "GET", null, session.accessToken)
-        val factors = JSONArray()
-        listOf("all", "totp").forEach { key ->
-            json.optJSONArray(key)?.let { arr -> for (i in 0 until arr.length()) arr.optJSONObject(i)?.let(factors::put) }
-        }
+        val user = requestJson("auth/v1/user", "GET", null, session.accessToken)
+        val factors = user.optJSONArray("factors") ?: JSONArray()
         for (i in 0 until factors.length()) {
             val item = factors.optJSONObject(i) ?: continue
             if (item.optString("factor_type") == "totp" && item.optString("status") == "verified") {
