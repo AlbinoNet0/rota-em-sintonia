@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { requireAdministrator } from "./account-security";
 import {
   collaboratorInputSchema,
@@ -8,6 +10,176 @@ import {
   mobileAccessInputSchema,
   mobileIdentity,
 } from "./mobile-access-rules";
+
+type AdminContext = { supabase: SupabaseClient<Database> };
+type MobileCollaborator = { id: string; matricula: string; status: string };
+type MobileProvisionResult =
+  | { ok: true; matricula: string; message: string }
+  | { ok: false; matricula: string; message: string };
+
+async function generateNextMatricula(supabase: AdminContext["supabase"]): Promise<string | null> {
+  const { data, error } = await supabase.from("collaborators").select("matricula");
+  if (error) throw new Error("Não foi possível consultar as matrículas cadastradas.");
+
+  const used = new Set((data ?? []).map((row) => row.matricula.toUpperCase()));
+  for (let number = 1000; number <= 9999; number++) {
+    const candidate = "OP-" + number;
+    if (!used.has(candidate)) return candidate;
+  }
+  return null;
+}
+
+async function provisionCollaboratorAccess(
+  context: AdminContext,
+  collaborator: MobileCollaborator,
+  resetPassword: boolean,
+): Promise<MobileProvisionResult> {
+  const failure = (message: string): MobileProvisionResult => ({
+    ok: false,
+    matricula: collaborator.matricula,
+    message,
+  });
+
+  if (collaborator.status !== "ativo")
+    return failure("Colaborador inativo: o acesso móvel não pode ser criado ou reposto.");
+
+  let identity: ReturnType<typeof mobileIdentity>;
+  try {
+    identity = mobileIdentity(collaborator.matricula);
+  } catch {
+    return failure("A matrícula deste colaborador não segue o padrão OP-WXYZ.");
+  }
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const findUser = async () => {
+    for (let page = 1; ; page++) {
+      const { data: accounts, error: listError } = await supabaseAdmin.auth.admin.listUsers({
+        page,
+        perPage: 1000,
+      });
+      if (listError) return { user: null, failed: true };
+      const found = accounts.users.find((account) => account.email === identity.email);
+      if (found) return { user: found, failed: false };
+      if (accounts.users.length < 1000) return { user: null, failed: false };
+    }
+  };
+
+  const lookup = await findUser();
+  if (lookup.failed)
+    return failure("Não foi possível consultar o acesso móvel no serviço de contas.");
+  let user = lookup.user;
+
+  const { data: existingLink, error: linkError } = await context.supabase
+    .from("collaborator_accounts")
+    .select("user_id")
+    .eq("collaborator_id", collaborator.id)
+    .maybeSingle();
+  if (linkError) return failure("Não foi possível verificar o vínculo atual.");
+  if (existingLink && existingLink.user_id !== user?.id)
+    return failure("Este colaborador já possui outra conta vinculada. Nenhum vínculo foi substituído.");
+
+  if (!user) {
+    const created = await supabaseAdmin.auth.admin.createUser({
+      email: identity.email,
+      password: INITIAL_MOBILE_PASSWORD,
+      email_confirm: true,
+      user_metadata: { username: identity.username },
+    });
+    if (created.error)
+      console.error("Mobile account creation rejected", {
+        code: created.error.code,
+        status: created.error.status,
+      });
+    user = created.data.user;
+    if (!user) {
+      const retry = await findUser();
+      if (retry.failed)
+        return failure("A conta foi salva, mas não foi possível confirmar a criação do acesso móvel.");
+      user = retry.user;
+    }
+    if (!user)
+      return failure(
+        "O serviço de contas não aceitou a criação do acesso móvel. Nenhuma proteção de senha foi desativada.",
+      );
+  }
+
+  const [roles, userLink] = await Promise.all([
+    supabaseAdmin.from("user_roles").select("role").eq("user_id", user.id),
+    context.supabase
+      .from("collaborator_accounts")
+      .select("collaborator_id")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
+  if (roles.error || userLink.error)
+    return failure("Não foi possível verificar as permissões desta conta.");
+
+  const conflict = mobileAccessConflict({
+    status: collaborator.status,
+    isAdmin: roles.data.some((row) => row.role === "admin"),
+    collaboratorId: collaborator.id,
+    userId: user.id,
+    userLink: userLink.data?.collaborator_id ?? null,
+    collaboratorUser: existingLink?.user_id ?? null,
+  });
+  if (conflict) return failure(conflict);
+
+  // A new or not-yet-linked matrícula receives the initial password. A linked account
+  // is only reset when an administrator explicitly uses the reset action.
+  if (resetPassword || !existingLink) {
+    const reset = await supabaseAdmin.auth.admin.updateUserById(user.id, {
+      password: INITIAL_MOBILE_PASSWORD,
+      email_confirm: true,
+    });
+    if (reset.error)
+      return failure(
+        reset.error.code === "weak_password"
+          ? "O Auth recusou a senha inicial configurada. O vínculo não foi criado e a política de senha permaneceu intacta."
+          : "Não foi possível definir a senha inicial. O vínculo não foi criado.",
+      );
+  }
+
+  const linked = await context.supabase.rpc("admin_link_collaborator", {
+    _user_id: user.id,
+    _collaborator_id: collaborator.id,
+  });
+  if (linked.error)
+    return failure(
+      "Vínculo não realizado: confira se o colaborador continua ativo e se não há outra conta vinculada. Nenhum vínculo foi substituído.",
+    );
+
+  return {
+    ok: true,
+    matricula: collaborator.matricula,
+    message: "Acesso móvel pronto para a matrícula " + collaborator.matricula + ".",
+  };
+}
+
+async function prepareAccessAfterSave(
+  context: AdminContext,
+  collaborator: MobileCollaborator,
+): Promise<{ accessProvisioned: boolean; message: string }> {
+  try {
+    const result = await provisionCollaboratorAccess(context, collaborator, false);
+    return {
+      accessProvisioned: result.ok,
+      message: result.ok
+        ? "Matrícula " + collaborator.matricula + " cadastrada; acesso móvel ativo."
+        : "Matrícula " +
+          collaborator.matricula +
+          " cadastrada, mas o acesso móvel ficou pendente: " +
+          result.message,
+    };
+  } catch {
+    return {
+      accessProvisioned: false,
+      message:
+        "Matrícula " +
+        collaborator.matricula +
+        " cadastrada, mas o acesso móvel ficou pendente. Use Criar/Repor acesso móvel para tentar novamente.",
+    };
+  }
+}
 
 export const listCollaborators = createServerFn({ method: "GET" })
   .middleware([requireAdministrator])
@@ -20,12 +192,12 @@ export const listCollaborators = createServerFn({ method: "GET" })
     ]);
     if (collaborators.error || routes.error || events.error)
       throw new Error("INTERNAL: Não foi possível consultar os colaboradores.");
-    return (collaborators.data ?? []).map((c) => ({
-      ...c,
-      status: c.status === "ativo" ? ("ativo" as const) : ("inativo" as const),
+    return (collaborators.data ?? []).map((collaborator) => ({
+      ...collaborator,
+      status: collaborator.status === "ativo" ? ("ativo" as const) : ("inativo" as const),
       hasHistory:
-        events.data?.some((e) => e.collaborator_id === c.id) === true ||
-        routes.data?.some((r) => r.collaborator_id === c.id) === true,
+        events.data?.some((event) => event.collaborator_id === collaborator.id) === true ||
+        routes.data?.some((route) => route.collaborator_id === collaborator.id) === true,
     }));
   });
 
@@ -34,46 +206,120 @@ export const saveCollaborator = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => collaboratorInputSchema.parse(input))
   .handler(async ({ context, data }) => {
     setResponseHeader("Cache-Control", "no-store");
+
     if (data.id) {
       const [current, link] = await Promise.all([
-        context.supabase.from("collaborators").select("matricula").eq("id", data.id).single(),
+        context.supabase
+          .from("collaborators")
+          .select("id,matricula,status")
+          .eq("id", data.id)
+          .single(),
         context.supabase
           .from("collaborator_accounts")
           .select("user_id")
           .eq("collaborator_id", data.id)
           .maybeSingle(),
       ]);
-      if (current.error || link.error)
+      if (current.error || link.error || !current.data)
         return { ok: false as const, message: "Não foi possível consultar este cadastro." };
-      if (link.data && current.data.matricula !== data.matricula)
+      if (data.matricula && current.data.matricula !== data.matricula)
         return {
           ok: false as const,
-          message:
-            "Remova explicitamente o vínculo em Acessos de contas antes de alterar a matrícula.",
+          message: "A matrícula é gerada no cadastro e não pode ser alterada.",
         };
+
+      const result = await context.supabase
+        .from("collaborators")
+        .update({
+          name: data.name,
+          matricula: current.data.matricula,
+          phone: data.phone,
+          status: data.status,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", data.id)
+        .select("id")
+        .single();
+      if (result.error)
+        return { ok: false as const, message: "Não foi possível atualizar o colaborador." };
+
+      const shouldProvision =
+        data.status === "ativo" && (current.data.status !== "ativo" || !link.data);
+      if (!shouldProvision)
+        return {
+          ok: true as const,
+          matricula: current.data.matricula,
+          accessProvisioned: null,
+          message: "Cadastro atualizado.",
+        };
+
+      const access = await prepareAccessAfterSave(context, {
+        id: current.data.id,
+        matricula: current.data.matricula,
+        status: data.status,
+      });
+      return { ok: true as const, matricula: current.data.matricula, ...access };
     }
-    const record = {
-      ...data,
-      id: data.id ?? `c${crypto.randomUUID()}`,
-      updated_at: new Date().toISOString(),
-    };
-    const result = data.id
-      ? await context.supabase
-          .from("collaborators")
-          .update(record)
-          .eq("id", data.id)
-          .select("id")
-          .single()
-      : await context.supabase.from("collaborators").insert(record).select("id").single();
-    if (result.error)
+
+    const id = "c" + crypto.randomUUID();
+    let saved: { id: string; matricula: string } | null = null;
+
+    for (let attempt = 0; attempt < 10; attempt++) {
+      let matricula: string | null;
+      try {
+        matricula = await generateNextMatricula(context);
+      } catch {
+        return {
+          ok: false as const,
+          message: "Não foi possível gerar uma matrícula a partir dos registros atuais.",
+        };
+      }
+      if (!matricula)
+        return {
+          ok: false as const,
+          message: "Todas as matrículas OP-1000 a OP-9999 já estão em uso.",
+        };
+
+      const result = await context.supabase
+        .from("collaborators")
+        .insert({
+          id,
+          name: data.name,
+          matricula,
+          phone: data.phone,
+          status: data.status,
+          updated_at: new Date().toISOString(),
+        })
+        .select("id,matricula")
+        .single();
+      if (!result.error) {
+        saved = result.data;
+        break;
+      }
+      if (result.error.code !== "23505")
+        return { ok: false as const, message: "Não foi possível salvar o colaborador." };
+    }
+
+    if (!saved)
       return {
         ok: false as const,
-        message:
-          result.error.code === "23505"
-            ? "Matrícula já cadastrada."
-            : "Não foi possível salvar o colaborador.",
+        message: "Não foi possível reservar uma matrícula única. Tente salvar novamente.",
       };
-    return { ok: true as const };
+
+    if (data.status !== "ativo")
+      return {
+        ok: true as const,
+        matricula: saved.matricula,
+        accessProvisioned: null,
+        message: "Colaborador cadastrado com matrícula " + saved.matricula + ".",
+      };
+
+    const access = await prepareAccessAfterSave(context, {
+      id: saved.id,
+      matricula: saved.matricula,
+      status: data.status,
+    });
+    return { ok: true as const, matricula: saved.matricula, ...access };
   });
 
 export const removeCollaborator = createServerFn({ method: "POST" })
@@ -99,102 +345,12 @@ export const provisionMobileAccess = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => mobileAccessInputSchema.parse(input))
   .handler(async ({ context, data }) => {
     setResponseHeader("Cache-Control", "no-store");
-    const failure = (message: string) => ({ ok: false as const, message });
     const { data: collaborator, error } = await context.supabase
       .from("collaborators")
       .select("id,matricula,status")
       .eq("id", data.collaboratorId)
       .single();
     if (error || !collaborator)
-      return failure("Colaborador não encontrado no cadastro compartilhado.");
-    if (collaborator.status !== "ativo")
-      return failure("Colaborador inativo: o acesso móvel não pode ser criado ou reposto.");
-    const identity = mobileIdentity(collaborator.matricula);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const findUser = async () => {
-      for (let page = 1; ; page++) {
-        const { data: accounts, error: listError } = await supabaseAdmin.auth.admin.listUsers({
-          page,
-          perPage: 1000,
-        });
-        if (listError) throw new Error("INTERNAL: Não foi possível consultar o acesso móvel.");
-        const found = accounts.users.find((u) => u.email === identity.email);
-        if (found) return found;
-        if (accounts.users.length < 1000) return null;
-      }
-    };
-    let user = await findUser();
-    const { data: existingLink, error: linkError } = await context.supabase
-      .from("collaborator_accounts")
-      .select("user_id")
-      .eq("collaborator_id", collaborator.id)
-      .maybeSingle();
-    if (linkError) return failure("Não foi possível verificar o vínculo atual.");
-    if (existingLink && existingLink.user_id !== user?.id)
-      return failure(
-        "Este colaborador já possui outra conta vinculada. Nenhum vínculo foi substituído.",
-      );
-    if (!user) {
-      const created = await supabaseAdmin.auth.admin.createUser({
-        email: identity.email,
-        password: INITIAL_MOBILE_PASSWORD,
-        email_confirm: true,
-        user_metadata: { username: identity.username },
-      });
-      if (created.error)
-        console.error("Mobile account creation rejected", {
-          code: created.error.code,
-          status: created.error.status,
-        });
-      user = created.data.user;
-      if (!user) user = await findUser();
-      if (!user)
-        return failure(
-          created.error?.code === "weak_password"
-            ? "O serviço de contas recusou a senha inicial exigida pelo produto. O acesso não foi criado e nenhuma proteção de senha foi desativada."
-            : "O serviço de contas não aceitou a criação do acesso móvel. Nenhuma proteção de senha foi desativada.",
-        );
-    }
-    const [roles, userLink] = await Promise.all([
-      supabaseAdmin.from("user_roles").select("role").eq("user_id", user.id),
-      context.supabase
-        .from("collaborator_accounts")
-        .select("collaborator_id")
-        .eq("user_id", user.id)
-        .maybeSingle(),
-    ]);
-    if (roles.error || userLink.error)
-      return failure("Não foi possível verificar as permissões desta conta.");
-    const conflict = mobileAccessConflict({
-      status: collaborator.status,
-      isAdmin: roles.data.some((r) => r.role === "admin"),
-      collaboratorId: collaborator.id,
-      userId: user.id,
-      userLink: userLink.data?.collaborator_id ?? null,
-      collaboratorUser: existingLink?.user_id ?? null,
-    });
-    if (conflict) return failure(conflict);
-    const reset = await supabaseAdmin.auth.admin.updateUserById(user.id, {
-      password: INITIAL_MOBILE_PASSWORD,
-      email_confirm: true,
-    });
-    if (reset.error)
-      return failure(
-        reset.error.code === "weak_password"
-          ? "O Auth recusou a senha inicial configurada. O vínculo não foi criado e a política de senha permaneceu intacta."
-          : "Não foi possível definir a senha inicial. O vínculo não foi criado.",
-      );
-    const linked = await context.supabase.rpc("admin_link_collaborator", {
-      _user_id: user.id,
-      _collaborator_id: collaborator.id,
-    });
-    if (linked.error)
-      return failure(
-        "Vínculo não realizado: confira se o colaborador continua ativo e se não há outra conta vinculada. Nenhum vínculo foi substituído.",
-      );
-    return {
-      ok: true as const,
-      matricula: collaborator.matricula,
-      message: "Acesso móvel pronto. Entre com a matrícula cadastrada e a senha inicial indicada.",
-    };
+      return { ok: false as const, message: "Colaborador não encontrado no cadastro compartilhado." };
+    return provisionCollaboratorAccess(context, collaborator, true);
   });
