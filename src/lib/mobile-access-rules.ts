@@ -5,7 +5,7 @@ export const mobileRegistrationSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^[A-Z]{2}-\d{3,5}$/, "Informe a matrícula completa, como OP-1057.");
+  .regex(/^[A-Z]{2}-\d{4}$/, "Informe a matrícula no formato OP-XXXX, com hífen e quatro dígitos.");
 export const collaboratorIdSchema = z
   .string()
   .min(1)
