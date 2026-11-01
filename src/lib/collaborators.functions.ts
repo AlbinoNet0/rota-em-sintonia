@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { requireAdministrator } from "./account-security";
-import { collaboratorIdSchema, collaboratorInputSchema, INITIAL_MOBILE_PASSWORD, mobileAccessConflict, mobileAccessInputSchema, mobileIdentity } from "./mobile-access-rules";
+import { collaboratorInputSchema, INITIAL_MOBILE_PASSWORD, mobileAccessConflict, mobileAccessInputSchema, mobileIdentity } from "./mobile-access-rules";
 
 export const listCollaborators = createServerFn({ method: "GET" }).middleware([requireAdministrator]).handler(async ({ context }) => {
   setResponseHeader("Cache-Control", "no-store");
