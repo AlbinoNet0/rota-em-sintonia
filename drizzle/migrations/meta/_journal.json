@@ -22,6 +22,13 @@
       "when": 1793452695969,
       "tag": "0002_operational_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793494276263,
+      "tag": "0003_active_mobile_access_conflict_safe_links",
+      "breakpoints": true
     }
   ]
 }
