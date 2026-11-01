@@ -169,7 +169,7 @@ function Page() {
 
       <p className="mb-4 text-sm text-muted-foreground">
         Login no Android: informe a matrícula cadastrada com prefixo e hífen, como{" "}
-        <strong>OP-1057</strong>, e a senha inicial <strong>123456</strong>. Não informe apenas os
+        <strong>OP-1057</strong>, e a senha inicial <strong>Lab12345!</strong>. Não informe apenas os
         números. Criar/Repor acesso móvel redefine a senha desta conta.
       </p>
 
