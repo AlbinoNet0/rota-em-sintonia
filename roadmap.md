@@ -1,5 +1,9 @@
 # Development roadmap
 
+- [ ] Correct mobile Auth provisioning/reset with administrator/MFA authorization and conflict-safe linking.
+- [ ] Persist collaborator registrations/status in Cloud and expose the explicit mobile access action.
+- [ ] Apply active-collaborator access migration and verify security and functioning.
+
 - [ ] Remove source comments from app-owned editable code, preserving generated files.
 - [ ] Android APK request — native APK packaging is outside the supported web environment; offer Android home-screen installation.
 
