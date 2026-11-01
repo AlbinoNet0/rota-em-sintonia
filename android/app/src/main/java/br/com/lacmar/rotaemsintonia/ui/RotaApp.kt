@@ -72,11 +72,13 @@ fun RotaApp() {
                 try {
                     graph.repository.syncNow()
                 } catch (error: Exception) {
-                    if (error is BackendException && error.statusCode in 400..403) {
+                    if (error is BackendException &&
+                        (error.statusCode == 401 || error.diagnosticCode == "MOBILE_COLLABORATOR_NOT_LINKED")
+                    ) {
                         graph.repository.signOut()
                         session = null
                         selectedRouteId = null
-                        notice = "Acesso encerrado. Confirme com o administrador se o colaborador está ativo."
+                        notice = error.message ?: "Acesso móvel não liberado."
                     } else {
                         notice = error.message ?: "A sincronização será tentada novamente."
                     }
