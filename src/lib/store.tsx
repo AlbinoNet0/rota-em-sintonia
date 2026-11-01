@@ -87,6 +87,7 @@ const KEY = "sgr-demo-v1";
 
 interface Ctx {
   state: AppState; hydrated: boolean;
+  replaceCollaborators: (collaborators: Collaborator[]) => void;
   upsertCollaborator: (c: Omit<Collaborator, "id" | "hasHistory"> & { id?: string }) => void;
   toggleCollaborator: (id: string) => void;
   deleteCollaborator: (id: string) => void;
@@ -156,8 +157,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [state.changes, hydrated, upd]);
 
+  const replaceCollaborators = useCallback((collaborators: Collaborator[]) => upd((s) => ({ ...s, collaborators })), [upd]);
+
   const ctx: Ctx = {
     state, hydrated,
+    replaceCollaborators,
     replaceState: (next) => upd(() => next),
     upsertCollaborator: (c) => upd((s) => c.id
       ? { ...s, collaborators: s.collaborators.map((x) => (x.id === c.id ? { ...x, ...c } as Collaborator : x)) }

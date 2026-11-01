@@ -1,5 +1,10 @@
 # Development roadmap
 
+- [x] Implement mobile Auth provisioning/reset with administrator/MFA authorization and conflict-safe linking.
+- [x] Persist collaborator registrations/status in Cloud and expose the explicit mobile access action.
+- [x] Apply active-collaborator access migration; verify grants, rule tests and signed-in save/read.
+- [ ] Complete OP-1057 provisioning and Android login verification — Cloud Auth rejects the required initial password with weak_password (422); requires an approved compatible product password, without weakening account security.
+
 - [ ] Remove source comments from app-owned editable code, preserving generated files.
 - [ ] Android APK request — native APK packaging is outside the supported web environment; offer Android home-screen installation.
 
