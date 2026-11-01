@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import br.com.lacmar.rotaemsintonia.RotaApplication
@@ -208,6 +210,7 @@ private fun LoginScreen(
 ) {
     var matricula by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -230,7 +233,22 @@ private fun LoginScreen(
         } else {
             OutlinedTextField(matricula, { matricula = it }, label = { Text("Matrícula") }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(password, { password = it }, label = { Text("Senha") }, modifier = Modifier.fillMaxWidth(), enabled = !busy, visualTransformation = PasswordVisualTransformation())
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("Senha") },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy,
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(
+                        onClick = { passwordVisible = !passwordVisible },
+                        enabled = !busy,
+                    ) {
+                        Text(if (passwordVisible) "Ocultar" else "Mostrar")
+                    }
+                },
+            )
             Spacer(Modifier.height(12.dp))
             Button(onClick = { onLogin(matricula.trim(), password) }, enabled = matricula.isNotBlank() && password.isNotBlank() && !busy && apiConfigured) {
                 Text(if (busy) "Entrando…" else "Entrar")
