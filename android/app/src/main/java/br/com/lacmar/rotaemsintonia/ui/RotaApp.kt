@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import br.com.lacmar.rotaemsintonia.RotaApplication
@@ -79,12 +80,12 @@ fun RotaApp() {
                     busy = busy,
                     notice = notice,
                     mfaPending = mfaPrompt != null,
-                    onLogin = { email, password ->
+                    onLogin = { matricula, password ->
                         busy = true
                         notice = ""
                         scope.launch {
                             try {
-                                when (val outcome = graph.repository.login(email, password)) {
+                                when (val outcome = graph.repository.login(matricula, password)) {
                                     is LoginOutcome.SignedIn -> {
                                         session = outcome.session
                                         notice = "Conta autenticada. Carregando rotas atribuídas…"
@@ -190,7 +191,7 @@ private fun LoginScreen(
     onLogin: (String, String) -> Unit,
     onVerifyMfa: (String) -> Unit,
 ) {
-    var email by remember { mutableStateOf("") }
+    var matricula by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     Column(
@@ -199,6 +200,7 @@ private fun LoginScreen(
     ) {
         Text("Rota em Sintonia", style = MaterialTheme.typography.headlineMedium)
         Text("Acesso operacional", style = MaterialTheme.typography.titleMedium)
+        Text("Use a matrícula cadastrada. Somente colaboradores ativos podem acessar.", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(20.dp))
         if (!apiConfigured) {
             Text("Backend não configurado. Defina SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY no build.")
@@ -211,11 +213,11 @@ private fun LoginScreen(
                 Text(if (busy) "Verificando…" else "Confirmar código")
             }
         } else {
-            OutlinedTextField(email, { email = it }, label = { Text("E-mail") }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
+            OutlinedTextField(matricula, { matricula = it }, label = { Text("Matrícula") }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(password, { password = it }, label = { Text("Senha") }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
+            OutlinedTextField(password, { password = it }, label = { Text("Senha") }, modifier = Modifier.fillMaxWidth(), enabled = !busy, visualTransformation = PasswordVisualTransformation())
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { onLogin(email, password) }, enabled = email.isNotBlank() && password.isNotBlank() && !busy && apiConfigured) {
+            Button(onClick = { onLogin(matricula.trim(), password) }, enabled = matricula.isNotBlank() && password.isNotBlank() && !busy && apiConfigured) {
                 Text(if (busy) "Entrando…" else "Entrar")
             }
         }
