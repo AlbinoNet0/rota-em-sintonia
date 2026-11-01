@@ -26,8 +26,8 @@ O APK de depuração fica em app/build/outputs/apk/debug/app-debug.apk. Nunca in
 
 ## Acesso do colaborador
 
-- O app recebe matrícula e senha; a matrícula é convertida internamente para o e-mail Auth `<matricula-em-minúsculas>@auth.rotaemsintonia.example.com`.
-- A senha padrão inicial é `123456`. A tela administrativa mostra matrícula e senha padrão; o app não grava a senha localmente.
+- O app recebe a matrícula completa no formato `OP-XXXX` (prefixo e hífen obrigatórios; quatro dígitos). Letras minúsculas são aceitas e normalizadas. A matrícula é convertida internamente para o e-mail Auth `<matricula-em-minúsculas>@auth.rotaemsintonia.example.com`.
+- A senha inicial configurada é `Lab12345!`. A tela administrativa mostra a senha inicial; o app não grava a senha localmente.
 - A conta Auth correspondente e o vínculo em `collaborator_accounts` ainda precisam ser provisionados no servidor pela etapa Lovable.
 - A migration `0003_collaborator_active_access.sql` limita o vínculo mobile a colaboradores com status `ativo`. O app valida o acesso no servidor antes de salvar a sessão.
 - O primeiro acesso exige internet. O TOTP continua sendo solicitado quando a conta tiver um fator verificado.
