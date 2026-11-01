@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import br.com.lacmar.rotaemsintonia.RotaApplication
+import br.com.lacmar.rotaemsintonia.data.BackendException
 import br.com.lacmar.rotaemsintonia.data.ChangeEntity
 import br.com.lacmar.rotaemsintonia.data.LoginOutcome
 import br.com.lacmar.rotaemsintonia.data.MfaPrompt
@@ -64,11 +65,23 @@ fun RotaApp() {
         .observe(userId, selectedRouteId.orEmpty(), activeRoute?.version ?: 0)
         .collectAsState(initial = emptyList())
 
-    LaunchedEffect(session?.userId) {
+    LaunchedEffect(session?.userId, online) {
         if (session != null) {
             SyncScheduler.start(context)
-            runCatching { graph.repository.syncNow() }
-                .onFailure { notice = it.message ?: "A sincronização será tentada novamente." }
+            if (online) {
+                try {
+                    graph.repository.syncNow()
+                } catch (error: Exception) {
+                    if (error is BackendException && error.statusCode in 400..403) {
+                        graph.repository.signOut()
+                        session = null
+                        selectedRouteId = null
+                        notice = "Acesso encerrado. Confirme com o administrador se o colaborador está ativo."
+                    } else {
+                        notice = error.message ?: "A sincronização será tentada novamente."
+                    }
+                }
+            }
         }
     }
 
