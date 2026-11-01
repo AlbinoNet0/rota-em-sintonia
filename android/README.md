@@ -26,9 +26,9 @@ O APK de depuração fica em app/build/outputs/apk/debug/app-debug.apk. Nunca in
 
 ## Acesso do colaborador
 
-- O app recebe a matrícula completa no formato `OP-XXXX` (prefixo e hífen obrigatórios; quatro dígitos). Letras minúsculas são aceitas e normalizadas. A matrícula é convertida internamente para o e-mail Auth `<matricula-em-minúsculas>@auth.rotaemsintonia.example.com`.
-- A senha inicial configurada é `Lab12345!`. A tela administrativa mostra a senha inicial; o app não grava a senha localmente.
-- A conta Auth correspondente e o vínculo em `collaborator_accounts` ainda precisam ser provisionados no servidor pela etapa Lovable.
+- A matrícula é gerada automaticamente no cadastro administrativo no padrão `OP-WXYZ`: prefixo `OP-`, hífen e quatro dígitos, sendo o primeiro de 1 a 9 (por exemplo, `OP-1057`). O APK aceita minúsculas e normaliza para maiúsculas; informe a matrícula completa com hífen.
+- A senha inicial é `Lab12345!`. O administrador a informa ao colaborador; o app não grava a senha localmente.
+- Ao salvar um colaborador ativo, a aplicação web cria o registro compartilhado e provisiona/vincula a conta Auth no servidor. Colaboradores inativos não recebem acesso.
 - A migration `0003_collaborator_active_access.sql` limita o vínculo mobile a colaboradores com status `ativo`. O app valida o acesso no servidor antes de salvar a sessão.
 - O primeiro acesso exige internet. O TOTP continua sendo solicitado quando a conta tiver um fator verificado.
 
@@ -46,8 +46,8 @@ O workflow compila assembleDebug e publica app-debug.apk como artifact por 14 di
 
 O APK debug serve para testes por instalação direta. Distribuição pública exige keystore própria e assinatura configurada em secrets, além de revisão do fluxo MFA.
 
-## Etapa Lovable posterior
+## Estado da integração
 
-A tela `admin.colaboradores` ainda usa o StoreProvider local; os dados exibidos nela ainda não são a fonte compartilhada do APK. No Lovable, conecte cadastro, edição, ativação e desativação à tabela `public.collaborators`; crie uma função de servidor para provisionar a conta Auth usando a matrícula e a senha padrão, e vincule-a em `collaborator_accounts`. A chave `service_role` deve permanecer no servidor.
+O código do painel administrativo em `main` salva colaboradores na tabela compartilhada, gera matrículas únicas `OP-1XXX` a `OP-9XXX` e provisiona automaticamente a conta Auth para cadastros ativos. O acesso permanece no servidor; a chave `service_role` nunca deve ser incluída no APK.
 
-Aplique a migration `0003_collaborator_active_access.sql` antes de liberar o acesso. A tela administrativa já mostra matrícula e senha padrão como informação do acesso móvel, mas o cadastro e a autenticação ainda precisam ser ligados ao backend. A integração das rotas, veículos, relatórios, indicadores, eventos e solicitações de alteração permanece pendente.
+Esta PR Android ainda está em rascunho e não foi integrada à `main`; um APK novo depende de uma compilação após essa revisão. A integração completa das rotas, veículos, relatórios, indicadores, eventos e solicitações de alteração do painel web com o fluxo mobile continua pendente.
