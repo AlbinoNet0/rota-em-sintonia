@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { Plus, Search, Pencil, Power, Trash2, CheckCircle2, Ban } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Plus, Search, Pencil, Power, Trash2, CheckCircle2, Ban, KeyRound, LoaderCircle } from "lucide-react";
+import { listCollaborators, saveCollaborator, removeCollaborator, provisionMobileAccess } from "@/lib/collaborators.functions";
 import { toast } from "sonner";
 import { formatPhone, formatRegistration, isValidPhone } from "@/lib/registration-rules";
 import { hasCollaboratorHistory } from "@/lib/operation-rules";
@@ -22,39 +24,64 @@ export const Route = createFileRoute("/_authenticated/admin/colaboradores")({
     ],
   }),
   component: Page,
+  loader: () => listCollaborators(),
 });
 
 type Form = { id?: string; name: string; matricula: string; phone: string; status: CollabStatus };
 
 function Page() {
-  const { state, upsertCollaborator, toggleCollaborator, deleteCollaborator } = useStore();
+  const { state, hydrated, replaceCollaborators } = useStore();
+  const [collaborators, setCollaborators] = useState(Route.useLoaderData());
+  const [busy, setBusy] = useState(false);
+  const [provisioningId, setProvisioningId] = useState<string | null>(null);
+  const read = useServerFn(listCollaborators);
+  const persist = useServerFn(saveCollaborator);
+  const remove = useServerFn(removeCollaborator);
+  const provision = useServerFn(provisionMobileAccess);
+  useEffect(() => { if (hydrated) replaceCollaborators(collaborators); }, [collaborators, hydrated, replaceCollaborators]);
+  const reload = async () => setCollaborators(await read());
+  const toggleCollaborator = async (id: string) => {
+    const collaborator = collaborators.find((c) => c.id === id);
+    if (!collaborator) return;
+    setBusy(true);
+    try {
+      const result = await persist({ data: { id, name: collaborator.name, matricula: collaborator.matricula, phone: collaborator.phone, status: collaborator.status === "ativo" ? "inativo" : "ativo" } });
+      if (!result.ok) { toast.error(result.message); return; }
+      await reload(); toast.success("Situação atualizada no cadastro compartilhado.");
+    } catch { toast.error("Não foi possível alterar a situação. Tente novamente."); } finally { setBusy(false); }
+  };
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"todos" | CollabStatus>("todos");
   const [form, setForm] = useState<Form | null>(null);
   const [errors, setErrors] = useState<{ name?: string; matricula?: string; phone?: string }>({});
   const [confirmDel, setConfirmDel] = useState<Collaborator | null>(null);
 
-  const list = state.collaborators.filter((c) => (filter === "todos" || c.status === filter) && (c.name + c.matricula).toLowerCase().includes(q.toLowerCase()));
+  const list = collaborators.filter((c) => (filter === "todos" || c.status === filter) && (c.name + c.matricula).toLowerCase().includes(q.toLowerCase()));
   const routesOf = (id: string) => state.routes.filter((r) => r.collaboratorId === id && r.status !== "finalizada");
 
-  const save = () => {
+  const save = async () => {
     if (!form) return;
     const e: { name?: string; matricula?: string; phone?: string } = {};
     if (form.name.trim().length < 3) e.name = "Informe o nome completo (mín. 3 caracteres).";
     if (!/^[A-Z]{2}-\d{3,5}$/.test(form.matricula.trim())) e.matricula = "Use o formato XX-0000, por exemplo OP-1100.";
-    else if (state.collaborators.some((c) => c.matricula === form.matricula.trim() && c.id !== form.id)) e.matricula = "Matrícula já cadastrada.";
+    else if (collaborators.some((c) => c.matricula === form.matricula.trim() && c.id !== form.id)) e.matricula = "Matrícula já cadastrada.";
     if (!isValidPhone(form.phone)) e.phone = "Informe DDD e telefone com 10 ou 11 dígitos, ou deixe em branco.";
     setErrors(e);
     if (Object.keys(e).length) return;
-    upsertCollaborator({ ...form, phone: formatPhone(form.phone), matricula: form.matricula.trim(), name: form.name.trim() });
-    toast.success(form.id ? "Cadastro atualizado" : "Colaborador cadastrado");
-    setForm(null);
+    setBusy(true);
+    try {
+      const result = await persist({ data: { ...form, phone: formatPhone(form.phone), matricula: form.matricula.trim(), name: form.name.trim() } });
+      if (!result.ok) { toast.error(result.message); return; }
+      await reload(); toast.success(form.id ? "Cadastro atualizado" : "Colaborador cadastrado"); setForm(null);
+    } catch { toast.error("Não foi possível salvar. Confira os dados e tente novamente."); } finally { setBusy(false); }
   };
 
   return (
     <>
       <PageHeader title="Colaboradores" subtitle={<span className="flex items-center gap-2">Contas individuais de quem executa as rotas</span>}
-        actions={<Button onClick={() => { setErrors({}); setForm({ name: "", matricula: "", phone: "", status: "ativo" }); }}><Plus className="h-4 w-4" />Novo colaborador</Button>} />
+        actions={<Button disabled={busy || !!provisioningId} onClick={() => { setErrors({}); setForm({ name: "", matricula: "", phone: "", status: "ativo" }); }}><Plus className="h-4 w-4" />Novo colaborador</Button>} />
+
+      <p className="mb-4 text-sm text-muted-foreground">Login no Android: informe a matrícula cadastrada com prefixo e hífen, como <strong>OP-1057</strong>, e a senha inicial <strong>123456</strong>. Não informe apenas os números. Criar/Repor acesso móvel redefine a senha desta conta.</p>
 
       <div className="card-surface p-4">
         <div className="mb-4 flex flex-wrap gap-3">
@@ -81,9 +108,16 @@ function Page() {
                     <td className="pr-3">{routesOf(c.id).map((r) => r.code).join(", ") || <span className="text-muted-foreground">Nenhuma</span>}</td>
                     <td className="py-3 text-right">
                       <div className="flex justify-end gap-1">
-                        <Button size="sm" variant="ghost" onClick={() => { setErrors({}); setForm({ ...c }); }} aria-label={`Editar ${c.name}`}><Pencil className="h-4 w-4" /></Button>
-                        <Button size="sm" variant="ghost" onClick={() => { toggleCollaborator(c.id); toast.success(c.status === "ativo" ? `${c.name} desativado(a)` : `${c.name} reativado(a)`); }} aria-label={c.status === "ativo" ? `Desativar ${c.name}` : `Reativar ${c.name}`}><Power className="h-4 w-4" /></Button>
-                        <Button size="sm" variant="ghost" onClick={() => setConfirmDel({ ...c, hasHistory: hasCollaboratorHistory(state, c.id) })} aria-label={`Excluir ${c.name}`}><Trash2 className="h-4 w-4" /></Button>
+                        <Button size="sm" variant="outline" disabled={c.status !== "ativo" || busy || !!provisioningId} onClick={async () => {
+                          if (!window.confirm(`Criar ou repor o acesso de ${c.name}? A senha será redefinida para a senha inicial indicada.`)) return;
+                          setProvisioningId(c.id);
+                          try { const result = await provision({ data: { collaboratorId: c.id } }); if (result.ok) toast.success(result.message); else toast.error(result.message); }
+                          catch { toast.error("Não foi possível preparar o acesso móvel. Confirme sua permissão e tente novamente."); }
+                          finally { setProvisioningId(null); }
+                        }}>{provisioningId === c.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}Criar/Repor acesso móvel</Button>
+                        <Button disabled={busy || !!provisioningId} size="sm" variant="ghost" onClick={() => { setErrors({}); setForm({ id: c.id, name: c.name, matricula: c.matricula, phone: c.phone, status: c.status }); }} aria-label={`Editar ${c.name}`}><Pencil className="h-4 w-4" /></Button>
+                        <Button disabled={busy || !!provisioningId} size="sm" variant="ghost" onClick={() => toggleCollaborator(c.id)} aria-label={c.status === "ativo" ? `Desativar ${c.name}` : `Reativar ${c.name}`}><Power className="h-4 w-4" /></Button>
+                        <Button disabled={busy || !!provisioningId} size="sm" variant="ghost" onClick={() => setConfirmDel({ ...c, hasHistory: c.hasHistory || hasCollaboratorHistory(state, c.id) })} aria-label={`Excluir ${c.name}`}><Trash2 className="h-4 w-4" /></Button>
                       </div>
                     </td>
                   </tr>
@@ -105,7 +139,7 @@ function Page() {
               <Field label="Situação" id="f-st"><select id="f-st" className={inputCls} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as CollabStatus })}><option value="ativo">Ativo</option><option value="inativo">Inativo</option></select></Field>
             </div>
           )}
-          <DialogFooter><Button variant="outline" onClick={() => setForm(null)}>Cancelar</Button><Button onClick={save}>Salvar</Button></DialogFooter>
+          <DialogFooter><Button disabled={busy} variant="outline" onClick={() => setForm(null)}>Cancelar</Button><Button disabled={busy} onClick={save}>{busy ? "Salvando…" : "Salvar"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -117,8 +151,8 @@ function Page() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmDel(null)}>Cancelar</Button>
             {confirmDel?.hasHistory
-              ? <Button onClick={() => { if (confirmDel.status === "ativo") toggleCollaborator(confirmDel.id); toast.success("Conta desativada; histórico preservado"); setConfirmDel(null); }}>Desativar conta</Button>
-              : <Button variant="destructive" onClick={() => { if (!confirmDel) return; deleteCollaborator(confirmDel.id); toast.success("Cadastro removido"); setConfirmDel(null); }}>Excluir</Button>}
+              ? <Button disabled={busy} onClick={async () => { if (confirmDel.status === "ativo") await toggleCollaborator(confirmDel.id); setConfirmDel(null); }}>Desativar conta</Button>
+              : <Button disabled={busy} variant="destructive" onClick={async () => { if (!confirmDel) return; setBusy(true); try { const result = await remove({ data: { collaboratorId: confirmDel.id } }); if (!result.ok) { toast.error(result.message); return; } await reload(); toast.success("Cadastro removido"); setConfirmDel(null); } catch { toast.error("Não foi possível remover o cadastro."); } finally { setBusy(false); } }}>Excluir</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>
