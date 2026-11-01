@@ -38,14 +38,9 @@ class RouteRepository(
     }
 
     private fun requireActiveCollaborator(session: AuthSession) {
-        try {
-            api.pull(session)
-        } catch (error: BackendException) {
-            if (error.statusCode in 400..403) {
-                throw BackendException(error.statusCode, "Acesso não liberado. Confirme se sua matrícula está cadastrada, ativa e vinculada no sistema administrativo.")
-            }
-            throw error
-        }
+        // Keep the original diagnostic from mobile_pull; replacing every 4xx with a
+        // generic access message hid schema, permission, and missing-link failures.
+        api.pull(session)
     }
 
     suspend fun signOut() = withContext(Dispatchers.IO) {
@@ -55,15 +50,15 @@ class RouteRepository(
 
     suspend fun recordEvent(routeId: String, type: String, pointId: String? = null, note: String? = null, category: String? = null) =
         withContext(Dispatchers.IO) {
-            val session = sessionStore.read() ?: throw BackendException(401, "Entre novamente antes de registrar.")
+            val session = sessionStore.read() ?: throw BackendException("AUTH_SESSION_REQUIRED", 401, "Entre novamente antes de registrar.")
             val route = database.routeDao().get(session.userId, routeId)
-                ?: throw BackendException(404, "Rota não encontrada no aparelho.")
+                ?: throw BackendException("ROUTE_NOT_FOUND_LOCAL", 404, "Rota não encontrada no aparelho. Sincronize as rotas novamente.")
             val allowed = if (type == "inicio") route.status == "atribuida" else route.status == "em_andamento"
-            if (!allowed) throw BackendException(409, "Ação indisponível para o estado atual da rota.")
-            if (type == "marcador" && pointId.isNullOrBlank()) throw BackendException(400, "Selecione um ponto.")
-            if (type == "ocorrencia" && note.isNullOrBlank()) throw BackendException(400, "Descreva a ocorrência.")
+            if (!allowed) throw BackendException("ROUTE_ACTION_STATE_INVALID", 409, "Ação indisponível para o estado atual da rota.")
+            if (type == "marcador" && pointId.isNullOrBlank()) throw BackendException("EVENT_POINT_REQUIRED", 400, "Selecione um ponto antes de registrar.")
+            if (type == "ocorrencia" && note.isNullOrBlank()) throw BackendException("EVENT_NOTE_REQUIRED", 400, "Descreva a ocorrência antes de registrar.")
             val collaboratorId = database.collaboratorDao().observe(session.userId).firstOrNull()?.id
-                ?: throw BackendException(403, "Conta sem colaborador vinculado.")
+                ?: throw BackendException("MOBILE_COLLABORATOR_NOT_LINKED", 403, "Conta sem colaborador vinculado. No painel, confira o status e use Criar/Repor acesso móvel.")
             val event = OutboxEventEntity(
                 userId = session.userId,
                 id = UUID.randomUUID().toString(),
@@ -90,7 +85,7 @@ class RouteRepository(
         }
 
     suspend fun syncNow(): SyncReport = withContext(Dispatchers.IO) {
-        var session = sessionStore.read() ?: throw BackendException(401, "Entre novamente para sincronizar.")
+        var session = sessionStore.read() ?: throw BackendException("AUTH_SESSION_REQUIRED_FOR_SYNC", 401, "Entre novamente para sincronizar.")
         if (session.expiresAtEpochMs < System.currentTimeMillis() + 60_000L) {
             session = api.refresh(session)
             sessionStore.save(session)
@@ -133,7 +128,7 @@ class RouteRepository(
     }
 
     suspend fun respondToChange(changeId: String, accept: Boolean) = withContext(Dispatchers.IO) {
-        val session = sessionStore.read() ?: throw BackendException(401, "Entre novamente para responder.")
+        val session = sessionStore.read() ?: throw BackendException("AUTH_SESSION_REQUIRED_FOR_CHANGE", 401, "Entre novamente para responder.")
         api.respondToChange(session, changeId, accept)
         syncNow()
     }
