@@ -5,7 +5,7 @@ export const mobileRegistrationSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^[A-Z]{2}-\d{4}$/, "Informe a matrícula no formato OP-XXXX, com hífen e quatro dígitos.");
+  .regex(/^OP-[1-9]\d{3}$/, "A matrícula deve seguir OP-WXYZ: hífen e quatro dígitos, com W entre 1 e 9.");
 export const collaboratorIdSchema = z
   .string()
   .min(1)
@@ -16,7 +16,7 @@ export const collaboratorInputSchema = z
   .object({
     id: collaboratorIdSchema.optional(),
     name: z.string().trim().min(3).max(120),
-    matricula: mobileRegistrationSchema,
+    matricula: mobileRegistrationSchema.optional(),
     phone: z.string().trim().max(30).refine(isValidPhone).transform(formatPhone),
     status: z.enum(["ativo", "inativo"]),
   })
