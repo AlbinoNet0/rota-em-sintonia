@@ -17,8 +17,8 @@ class SupabaseApi {
 
     fun signIn(matricula: String, password: String): AuthSession {
         val normalizedMatricula = matricula.trim().uppercase(Locale.ROOT)
-        if (!normalizedMatricula.matches(Regex("^[A-Z0-9][A-Z0-9-]{1,29}$"))) {
-            throw BackendException(400, "Informe uma matrícula válida.")
+        if (!normalizedMatricula.matches(Regex("^[A-Z]{2}-\\d{4}$"))) {
+            throw BackendException(400, "Use o formato OP-XXXX, com hífen e quatro dígitos.")
         }
         val authEmail = "${normalizedMatricula.lowercase(Locale.ROOT)}@auth.rotaemsintonia.example.com"
         return parseSession(
