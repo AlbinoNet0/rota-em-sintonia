@@ -16,10 +16,11 @@ class RouteRepository(
     private val api: SupabaseApi,
     private val sessionStore: EncryptedSessionStore,
 ) {
-    suspend fun login(email: String, password: String): LoginOutcome = withContext(Dispatchers.IO) {
-        val session = api.signIn(email, password)
+    suspend fun login(matricula: String, password: String): LoginOutcome = withContext(Dispatchers.IO) {
+        val session = api.signIn(matricula, password)
         val factor = api.verifiedTotpFactor(session)
         if (factor == null) {
+            requireActiveCollaborator(session)
             sessionStore.save(session)
             SyncScheduler.start(context)
             LoginOutcome.SignedIn(session)
@@ -29,9 +30,21 @@ class RouteRepository(
     }
 
     suspend fun verifyMfa(prompt: MfaPrompt, code: String): AuthSession = withContext(Dispatchers.IO) {
-        api.verifyTotp(prompt, code).also {
-            sessionStore.save(it)
-            SyncScheduler.start(context)
+        val verified = api.verifyTotp(prompt, code)
+        requireActiveCollaborator(verified)
+        sessionStore.save(verified)
+        SyncScheduler.start(context)
+        verified
+    }
+
+    private fun requireActiveCollaborator(session: AuthSession) {
+        try {
+            api.pull(session)
+        } catch (error: BackendException) {
+            if (error.statusCode in 400..403) {
+                throw BackendException(error.statusCode, "Acesso não liberado. Confirme se sua matrícula está cadastrada, ativa e vinculada no sistema administrativo.")
+            }
+            throw error
         }
     }
 
