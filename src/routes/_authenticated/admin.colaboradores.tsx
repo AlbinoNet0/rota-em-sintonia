@@ -31,7 +31,8 @@ type Form = { id?: string; name: string; matricula: string; phone: string; statu
 
 function Page() {
   const { state, hydrated, replaceCollaborators } = useStore();
-  const [collaborators, setCollaborators] = useState(Route.useLoaderData());
+  const initial = Route.useLoaderData();
+  const [collaborators, setCollaborators] = useState<Collaborator[]>(() => initial);
   const [busy, setBusy] = useState(false);
   const [provisioningId, setProvisioningId] = useState<string | null>(null);
   const read = useServerFn(listCollaborators);
