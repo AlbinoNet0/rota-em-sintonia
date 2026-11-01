@@ -71,12 +71,12 @@ function Page() {
         {list.length === 0 ? <EmptyState title="Nenhum colaborador encontrado" text="Ajuste a busca ou o filtro." /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-muted-foreground"><tr className="border-b"><th className="py-2 pr-3 font-semibold">Nome</th><th className="pr-3 font-semibold">Matrícula</th><th className="pr-3 font-semibold">Situação</th><th className="pr-3 font-semibold">Rotas atribuídas</th><th className="text-right font-semibold">Ações</th></tr></thead>
+              <thead className="text-left text-muted-foreground"><tr className="border-b"><th className="py-2 pr-3 font-semibold">Nome</th><th className="pr-3 font-semibold">Acesso no aplicativo</th><th className="pr-3 font-semibold">Situação</th><th className="pr-3 font-semibold">Rotas atribuídas</th><th className="text-right font-semibold">Ações</th></tr></thead>
               <tbody>
                 {list.map((c) => (
                   <tr key={c.id} className="border-b last:border-0">
                     <td className="py-3 pr-3 font-semibold">{c.name}<span className="block text-xs font-normal text-muted-foreground">{c.phone}</span></td>
-                    <td className="pr-3">{c.matricula}</td>
+                    <td className="pr-3"><span className="block font-medium">Login: {c.matricula}</span><span className="block text-xs text-muted-foreground">Senha padrão: 123456</span></td>
                     <td className="pr-3">{c.status === "ativo" ? <Pill tone="success" icon={CheckCircle2}>Ativo</Pill> : <Pill tone="muted" icon={Ban}>Inativo</Pill>}</td>
                     <td className="pr-3">{routesOf(c.id).map((r) => r.code).join(", ") || <span className="text-muted-foreground">Nenhuma</span>}</td>
                     <td className="py-3 text-right">
@@ -96,7 +96,7 @@ function Page() {
 
       <Dialog open={!!form} onOpenChange={(o) => !o && setForm(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{form?.id ? "Editar colaborador" : "Novo colaborador"}</DialogTitle><DialogDescription>Esta área gerencia os registros de colaboradores. Senhas e permissões de acesso são gerenciadas separadamente.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{form?.id ? "Editar colaborador" : "Novo colaborador"}</DialogTitle><DialogDescription>Login no aplicativo: matrícula. Senha padrão: 123456. Somente colaboradores ativos podem acessar. Este cadastro ainda usa dados demonstrativos até a conexão com o banco compartilhado.</DialogDescription></DialogHeader>
           {form && (
             <div className="space-y-4">
               <Field label="Nome completo" id="f-name" error={errors.name}><input id="f-name" aria-invalid={!!errors.name} className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
