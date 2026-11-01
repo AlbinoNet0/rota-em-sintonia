@@ -19,7 +19,7 @@ import {
   provisionMobileAccess,
 } from "@/lib/collaborators.functions";
 import { toast } from "sonner";
-import { formatPhone, formatRegistration, isValidPhone } from "@/lib/registration-rules";
+import { formatPhone, isValidPhone } from "@/lib/registration-rules";
 import { hasCollaboratorHistory } from "@/lib/operation-rules";
 import { useStore, type Collaborator, type CollabStatus } from "@/lib/store";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
@@ -87,7 +87,8 @@ function Page() {
         return;
       }
       await reload();
-      toast.success("Situação atualizada no cadastro compartilhado.");
+      if (result.accessProvisioned === false) toast.error(result.message);
+      else toast.success(result.message);
     } catch {
       toast.error("Não foi possível alterar a situação. Tente novamente.");
     } finally {
@@ -97,7 +98,7 @@ function Page() {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"todos" | CollabStatus>("todos");
   const [form, setForm] = useState<Form | null>(null);
-  const [errors, setErrors] = useState<{ name?: string; matricula?: string; phone?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
   const [confirmDel, setConfirmDel] = useState<Collaborator | null>(null);
 
   const list = collaborators.filter(
@@ -110,12 +111,8 @@ function Page() {
 
   const save = async () => {
     if (!form) return;
-    const e: { name?: string; matricula?: string; phone?: string } = {};
+    const e: { name?: string; phone?: string } = {};
     if (form.name.trim().length < 3) e.name = "Informe o nome completo (mín. 3 caracteres).";
-    if (!/^[A-Z]{2}-\d{4}$/.test(form.matricula.trim()))
-      e.matricula = "Use o formato OP-XXXX, com hífen e quatro dígitos.";
-    else if (collaborators.some((c) => c.matricula === form.matricula.trim() && c.id !== form.id))
-      e.matricula = "Matrícula já cadastrada.";
     if (!isValidPhone(form.phone))
       e.phone = "Informe DDD e telefone com 10 ou 11 dígitos, ou deixe em branco.";
     setErrors(e);
@@ -124,10 +121,10 @@ function Page() {
     try {
       const result = await persist({
         data: {
-          ...form,
-          phone: formatPhone(form.phone),
-          matricula: form.matricula.trim(),
+          ...(form.id ? { id: form.id, matricula: form.matricula } : {}),
           name: form.name.trim(),
+          phone: formatPhone(form.phone),
+          status: form.status,
         },
       });
       if (!result.ok) {
@@ -135,7 +132,8 @@ function Page() {
         return;
       }
       await reload();
-      toast.success(form.id ? "Cadastro atualizado" : "Colaborador cadastrado");
+      if (result.accessProvisioned === false) toast.error(result.message);
+      else toast.success(result.message);
       setForm(null);
     } catch {
       toast.error("Não foi possível salvar. Confira os dados e tente novamente.");
@@ -168,9 +166,7 @@ function Page() {
       />
 
       <p className="mb-4 text-sm text-muted-foreground">
-        No Android, use a matrícula completa no formato OP-XXXX, com hífen e quatro dígitos. Letras minúsculas são aceitas e normalizadas. A senha inicial é 
-        <strong>Lab12345!</strong>. Informe a matrícula completa; não use apenas os
-        números. Criar/Repor acesso móvel redefine a senha desta conta.
+        A matrícula é gerada automaticamente no formato OP-WXYZ (W de 1 a 9), por exemplo OP-1057. Apenas colaboradores ativos recebem acesso móvel. No APK, use a matrícula completa com hífen e a senha inicial <strong>Lab12345!</strong>. Criar/Repor acesso móvel redefine a senha.
       </p>
 
       <div className="card-surface p-4">
@@ -337,8 +333,7 @@ function Page() {
           <DialogHeader>
             <DialogTitle>{form?.id ? "Editar colaborador" : "Novo colaborador"}</DialogTitle>
             <DialogDescription>
-              Esta área gerencia os registros de colaboradores. Senhas e permissões de acesso são
-              gerenciadas separadamente.
+              A matrícula é gerada automaticamente ao salvar. Colaboradores ativos recebem acesso móvel; inativos não podem entrar.
             </DialogDescription>
           </DialogHeader>
           {form && (
@@ -352,18 +347,15 @@ function Page() {
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                 />
               </Field>
-              <Field label="Matrícula" id="f-mat" error={errors.matricula} hint="Formato OP-XXXX">
-                <input
-                  id="f-mat"
-                  aria-invalid={!!errors.matricula}
-                  maxLength={8}
-                  className={inputCls}
-                  value={form.matricula}
-                  onChange={(e) =>
-                    setForm({ ...form, matricula: formatRegistration(e.target.value) })
-                  }
-                />
-              </Field>
+              {form.id ? (
+                <Field label="Matrícula" id="f-mat" hint="Gerada no cadastro e não editável">
+                  <input id="f-mat" className={inputCls} value={form.matricula} readOnly />
+                </Field>
+              ) : (
+                <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+                  A matrícula será gerada automaticamente no padrão OP-WXYZ, com o primeiro dígito de 1 a 9.
+                </p>
+              )}
               <Field label="Telefone de contato (opcional)" id="f-tel" error={errors.phone}>
                 <input
                   id="f-tel"
