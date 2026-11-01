@@ -181,7 +181,7 @@ export const provisionMobileAccess = createServerFn({ method: "POST" })
     if (reset.error)
       return failure(
         reset.error.code === "weak_password"
-          ? "O Auth recusou a senha inicial 123456. O vínculo não foi criado e a política de senha permaneceu intacta."
+          ? "O Auth recusou a senha inicial configurada. O vínculo não foi criado e a política de senha permaneceu intacta."
           : "Não foi possível definir a senha inicial. O vínculo não foi criado.",
       );
     const linked = await context.supabase.rpc("admin_link_collaborator", {
