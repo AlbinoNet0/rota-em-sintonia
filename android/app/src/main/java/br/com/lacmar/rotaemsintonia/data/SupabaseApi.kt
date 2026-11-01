@@ -5,11 +5,23 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.io.IOException
+import java.net.ConnectException
+import java.net.MalformedURLException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-class BackendException(val statusCode: Int, override val message: String) : Exception(message)
+class BackendException(
+    val diagnosticCode: String,
+    val statusCode: Int,
+    message: String,
+    val endpoint: String? = null,
+    val serverCode: String? = null,
+) : Exception("[$diagnosticCode] $message")
 
 class SupabaseApi {
     val isConfigured: Boolean
@@ -18,8 +30,9 @@ class SupabaseApi {
     fun signIn(matricula: String, password: String): AuthSession {
         val normalizedMatricula = matricula.trim().uppercase(Locale.ROOT)
         if (!normalizedMatricula.matches(Regex("^OP-[1-9]\\d{3}$"))) {
-            throw BackendException(400, "Use a matrícula completa no formato OP-WXYZ, com o primeiro dígito entre 1 e 9.")
+            throw BackendException("AUTH_MATRICULA_FORMATO_INVALIDO", 400, "Use a matrícula completa no formato OP-WXYZ, com o primeiro dígito entre 1 e 9.")
         }
+        if (password.isBlank()) throw BackendException("AUTH_SENHA_VAZIA", 400, "Informe a senha do colaborador.")
         val authEmail = "${normalizedMatricula.lowercase(Locale.ROOT)}@auth.rotaemsintonia.example.com"
         return parseSession(
             requestJson("auth/v1/token?grant_type=password", "POST", JSONObject().put("email", authEmail).put("password", password)),
@@ -42,7 +55,7 @@ class SupabaseApi {
     fun beginTotpChallenge(session: AuthSession, factorId: String): String =
         requestJson("auth/v1/factors/$factorId/challenge", "POST", JSONObject(), session.accessToken)
             .optString("id").takeIf(String::isNotBlank)
-            ?: throw BackendException(500, "O serviço de autenticação não retornou o desafio MFA.")
+            ?: throw BackendException("MFA_CHALLENGE_ID_AUSENTE", 502, "O serviço de autenticação não retornou o identificador do desafio MFA.")
 
     fun verifyTotp(prompt: MfaPrompt, code: String): AuthSession =
         parseSession(
@@ -69,7 +82,7 @@ class SupabaseApi {
             session.accessToken,
         )
         val collaboratorJson = payload.optJSONObject("collaborator")
-            ?: throw BackendException(403, "A conta não está vinculada a um colaborador. Peça o vínculo ao administrador.")
+            ?: throw BackendException("MOBILE_COLLABORATOR_NOT_LINKED", 403, "Conta autenticada, mas sem vínculo com colaborador ativo. No painel, use Criar/Repor acesso móvel para esta matrícula.")
         val collaborator = CollaboratorEntity(
             session.userId,
             collaboratorJson.getString("id"),
@@ -155,7 +168,7 @@ class SupabaseApi {
     private fun parseSession(json: JSONObject, previous: AuthSession?): AuthSession {
         val user = json.optJSONObject("user")
         val id = user?.optString("id").orEmpty().ifBlank { previous?.userId.orEmpty() }
-        if (id.isBlank()) throw BackendException(401, "O serviço de autenticação não retornou a conta.")
+        if (id.isBlank()) throw BackendException("AUTH_SESSION_USER_MISSING", 502, "O Auth respondeu sem identificar a conta.")
         val expires = if (json.has("expires_at")) json.optLong("expires_at") * 1000L
             else System.currentTimeMillis() + json.optLong("expires_in", 3600) * 1000L
         return AuthSession(
@@ -165,18 +178,44 @@ class SupabaseApi {
             user?.optString("email").orEmpty().ifBlank { previous?.email.orEmpty() },
             expires,
         ).also {
-            if (it.accessToken.isBlank() || it.refreshToken.isBlank()) throw BackendException(401, "Sessão autenticada incompleta.")
+            if (it.accessToken.isBlank() || it.refreshToken.isBlank()) throw BackendException("AUTH_SESSION_TOKENS_MISSING", 502, "O Auth respondeu sem os tokens completos da sessão.")
         }
     }
 
     private fun requestJson(path: String, method: String, body: JSONObject?, accessToken: String? = null): JSONObject {
         val raw = requestText(path, method, body, accessToken)
-        return if (raw.isBlank()) JSONObject() else JSONObject(raw)
+        if (raw.isBlank()) return JSONObject()
+        return try {
+            JSONObject(raw)
+        } catch (_: org.json.JSONException) {
+            val endpoint = endpointFor(method, path)
+            throw BackendException(
+                "BACKEND_RESPONSE_INVALID_JSON",
+                502,
+                "O servidor respondeu em um formato JSON inválido. Endpoint: $endpoint.",
+                endpoint,
+            )
+        }
     }
 
     private fun requestText(path: String, method: String, body: JSONObject?, accessToken: String? = null): String {
-        if (!isConfigured) throw BackendException(0, "Defina SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY para conectar o app.")
-        val connection = URL("${BuildConfig.SUPABASE_URL.trimEnd('/')}/$path").openConnection() as HttpURLConnection
+        val operation = operationFor(path)
+        val endpoint = endpointFor(method, path)
+        if (!isConfigured) {
+            throw BackendException(
+                "CONFIG_BACKEND_NAO_CONFIGURADO",
+                0,
+                "Defina SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY na compilação do APK.",
+                endpoint,
+            )
+        }
+
+        val connection = try {
+            URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/" + path).openConnection() as HttpURLConnection
+        } catch (_: MalformedURLException) {
+            throw BackendException("CONFIG_SUPABASE_URL_INVALIDA", 0, "SUPABASE_URL não é válida.", endpoint)
+        }
+
         try {
             connection.requestMethod = method
             connection.connectTimeout = 15_000
@@ -190,29 +229,134 @@ class SupabaseApi {
                 connection.doOutput = true
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             }
+
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val raw = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { reader -> reader.readText() } }.orEmpty()
+            val raw = stream?.let {
+                BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { reader -> reader.readText() }
+            }.orEmpty()
+
             if (status !in 200..299) {
-                val serverMessage = runCatching { JSONObject(raw).optString("message") }.getOrNull().orEmpty()
-                val safePath = path.replace(Regex("(?<=factors/)[^/]+"), "[id]")
-                val allowedMethods = connection.getHeaderField("Allow")?.takeIf(String::isNotBlank)
-                val message = when {
-                    status == 405 -> buildString {
-                        append("Método não aceito pelo servidor (HTTP 405) em $method /$safePath.")
-                        if (allowedMethods != null) append(" Métodos aceitos: $allowedMethods.")
-                    }
-                    serverMessage.contains("Not linked", true) -> "Acesso operacional indisponível. Confirme com o administrador o vínculo de colaborador e a verificação MFA."
-                    serverMessage.contains("Unauthorized", true) -> "Sessão expirada. Entre novamente para sincronizar."
-                    serverMessage.isNotBlank() -> serverMessage
-                    else -> "Falha ao falar com o servidor (HTTP $status)."
+                val payload = runCatching { JSONObject(raw) }.getOrNull()
+                val serverCode = payload?.firstText("error_code", "code", "error")
+                val serverMessage = payload?.firstText("message", "msg", "error_description", "error")
+                val serverDetails = payload?.firstText("details", "detail", "hint")
+                val combinedServerError = listOfNotNull(serverCode, serverMessage)
+                    .joinToString(" ")
+                    .lowercase(Locale.ROOT)
+                val invalidCredentials = operation == "AUTH_LOGIN" && status == 400 && (
+                    combinedServerError.contains("invalid_credentials") ||
+                        combinedServerError.contains("invalid login credentials") ||
+                        combinedServerError.contains("invalid_grant")
+                    )
+                val diagnosticCode = when {
+                    invalidCredentials -> "AUTH_LOGIN_INVALID_CREDENTIALS"
+                    status == 405 -> operation + "_METHOD_NOT_ALLOWED"
+                    else -> operation + "_HTTP_" + status
                 }
-                throw BackendException(status, message)
+                val allowedMethods = connection.getHeaderField("Allow")?.takeIf(String::isNotBlank)
+                val explanation = when {
+                    invalidCredentials ->
+                        "Matrícula/senha não autenticadas. Confira o formato OP-WXYZ e confirme no painel se o colaborador está ativo e se o acesso móvel foi criado."
+                    status == 405 ->
+                        "O servidor não aceita $method nesta operação."
+                    status == 400 && operation == "AUTH_LOGIN" ->
+                        "O servidor recusou os dados de login (HTTP 400). Confira a matrícula, a senha e a configuração de acesso móvel."
+                    status == 400 ->
+                        "O servidor rejeitou os dados desta operação (HTTP 400)."
+                    status == 401 ->
+                        "O servidor não autorizou esta operação; confira a sessão ou as credenciais."
+                    status == 403 ->
+                        "O servidor bloqueou esta operação por falta de autorização ou vínculo."
+                    status >= 500 ->
+                        "O servidor encontrou um erro interno ao processar esta operação."
+                    else ->
+                        "A chamada ao servidor foi recusada (HTTP $status)."
+                }
+                val details = listOfNotNull(
+                    "Endpoint: $endpoint.",
+                    allowedMethods?.let { "Métodos aceitos: $it." },
+                    serverCode?.let { "Código do servidor: $it." },
+                    serverMessage?.let { "Mensagem do servidor: $it." },
+                    serverDetails?.let { "Detalhe do servidor: $it." },
+                ).joinToString(" ")
+                throw BackendException(diagnosticCode, status, "$explanation $details", endpoint, serverCode)
             }
             return raw
+        } catch (_: SocketTimeoutException) {
+            throw BackendException(
+                operation + "_NETWORK_TIMEOUT",
+                0,
+                "Tempo esgotado aguardando o servidor. Confira a conexão e tente novamente. Endpoint: $endpoint.",
+                endpoint,
+            )
+        } catch (_: UnknownHostException) {
+            throw BackendException(
+                operation + "_NETWORK_DNS",
+                0,
+                "O endereço do servidor não foi localizado. Confira SUPABASE_URL e a conexão do aparelho. Endpoint: $endpoint.",
+                endpoint,
+            )
+        } catch (_: SSLException) {
+            throw BackendException(
+                operation + "_NETWORK_TLS",
+                0,
+                "Não foi possível estabelecer uma conexão HTTPS segura. Endpoint: $endpoint.",
+                endpoint,
+            )
+        } catch (_: ConnectException) {
+            throw BackendException(
+                operation + "_NETWORK_CONNECT",
+                0,
+                "Não foi possível conectar ao servidor. Confira se há internet e tente novamente. Endpoint: $endpoint.",
+                endpoint,
+            )
+        } catch (error: BackendException) {
+            throw error
+        } catch (_: IOException) {
+            throw BackendException(
+                operation + "_NETWORK_IO",
+                0,
+                "Falha de comunicação de rede durante esta operação. Endpoint: $endpoint.",
+                endpoint,
+            )
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun operationFor(path: String): String = when {
+        path.startsWith("auth/v1/token?grant_type=password") -> "AUTH_LOGIN"
+        path.startsWith("auth/v1/token?grant_type=refresh_token") -> "AUTH_REFRESH"
+        path == "auth/v1/user" -> "AUTH_MFA_STATUS"
+        path.contains("/challenge") -> "AUTH_MFA_CHALLENGE"
+        path.endsWith("/verify") -> "AUTH_MFA_VERIFY"
+        path.endsWith("/rpc/mobile_pull") -> "SYNC_PULL"
+        path.endsWith("/rpc/mobile_push_events") -> "SYNC_PUSH"
+        path.endsWith("/rpc/mobile_respond_change") -> "SYNC_RESPOND_CHANGE"
+        else -> "BACKEND_REQUEST"
+    }
+
+    private fun endpointFor(method: String, path: String): String {
+        val safePath = path.substringBefore("?")
+            .replace(Regex("(?<=factors/)[^/]+"), "[id]")
+        return "$method /$safePath"
+    }
+
+    private fun JSONObject.firstText(vararg keys: String): String? {
+        for (key in keys) {
+            val value = opt(key)
+            val text = when (value) {
+                is String -> value
+                is Number -> value.toString()
+                is JSONObject -> value.optString("message")
+                    .ifBlank { value.optString("msg") }
+                    .ifBlank { value.optString("error_code") }
+                else -> ""
+            }.replace('\n', ' ').replace('\r', ' ').replace('\t', ' ').trim().take(220)
+            if (text.isNotBlank()) return text
+        }
+        return null
     }
 
     private fun JSONObject.numberOrNull(name: String): Double? =
