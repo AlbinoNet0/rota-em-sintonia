@@ -267,7 +267,7 @@ export const saveCollaborator = createServerFn({ method: "POST" })
     for (let attempt = 0; attempt < 10; attempt++) {
       let matricula: string | null;
       try {
-        matricula = await generateNextMatricula(context);
+        matricula = await generateNextMatricula(context.supabase);
       } catch {
         return {
           ok: false as const,
