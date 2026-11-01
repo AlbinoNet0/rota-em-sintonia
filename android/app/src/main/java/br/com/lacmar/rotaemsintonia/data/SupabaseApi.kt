@@ -7,6 +7,7 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 class BackendException(val statusCode: Int, override val message: String) : Exception(message)
 
@@ -14,8 +15,17 @@ class SupabaseApi {
     val isConfigured: Boolean
         get() = BuildConfig.SUPABASE_URL.startsWith("https://") && BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()
 
-    fun signIn(email: String, password: String): AuthSession =
-        parseSession(requestJson("auth/v1/token?grant_type=password", "POST", JSONObject().put("email", email.trim()).put("password", password)), null)
+    fun signIn(matricula: String, password: String): AuthSession {
+        val normalizedMatricula = matricula.trim().uppercase(Locale.ROOT)
+        if (!normalizedMatricula.matches(Regex("^[A-Z0-9][A-Z0-9-]{1,29}$"))) {
+            throw BackendException(400, "Informe uma matrícula válida.")
+        }
+        val authEmail = "${normalizedMatricula.lowercase(Locale.ROOT)}@auth.rotaemsintonia.example.com"
+        return parseSession(
+            requestJson("auth/v1/token?grant_type=password", "POST", JSONObject().put("email", authEmail).put("password", password)),
+            null,
+        )
+    }
 
     fun verifiedTotpFactor(session: AuthSession): String? {
         val user = requestJson("auth/v1/user", "GET", null, session.accessToken)
