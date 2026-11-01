@@ -112,8 +112,8 @@ function Page() {
     if (!form) return;
     const e: { name?: string; matricula?: string; phone?: string } = {};
     if (form.name.trim().length < 3) e.name = "Informe o nome completo (mín. 3 caracteres).";
-    if (!/^[A-Z]{2}-\d{3,5}$/.test(form.matricula.trim()))
-      e.matricula = "Use o formato XX-0000, por exemplo OP-1100.";
+    if (!/^[A-Z]{2}-\d{4}$/.test(form.matricula.trim()))
+      e.matricula = "Use o formato OP-XXXX, com hífen e quatro dígitos.";
     else if (collaborators.some((c) => c.matricula === form.matricula.trim() && c.id !== form.id))
       e.matricula = "Matrícula já cadastrada.";
     if (!isValidPhone(form.phone))
@@ -168,8 +168,8 @@ function Page() {
       />
 
       <p className="mb-4 text-sm text-muted-foreground">
-        Login no Android: informe a matrícula cadastrada com prefixo e hífen, como{" "}
-        <strong>OP-1057</strong>, e a senha inicial <strong>Lab12345!</strong>. Não informe apenas os
+        No Android, use a matrícula completa no formato OP-XXXX, com hífen e quatro dígitos. Letras minúsculas são aceitas e normalizadas. A senha inicial é 
+        <strong>Lab12345!</strong>. Informe a matrícula completa; não use apenas os
         números. Criar/Repor acesso móvel redefine a senha desta conta.
       </p>
 
@@ -352,7 +352,7 @@ function Page() {
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                 />
               </Field>
-              <Field label="Matrícula" id="f-mat" error={errors.matricula} hint="Formato XX-0000">
+              <Field label="Matrícula" id="f-mat" error={errors.matricula} hint="Formato OP-XXXX">
                 <input
                   id="f-mat"
                   aria-invalid={!!errors.matricula}
