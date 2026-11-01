@@ -68,9 +68,10 @@ export const provisionMobileAccess = createServerFn({ method: "POST" }).middlewa
     if (existingLink && existingLink.user_id !== user?.id) return failure("Este colaborador já possui outra conta vinculada. Nenhum vínculo foi substituído.");
     if (!user) {
       const created = await supabaseAdmin.auth.admin.createUser({ email: identity.email, password: INITIAL_MOBILE_PASSWORD, email_confirm: true, user_metadata: { username: identity.username } });
+      if (created.error) console.error("Mobile account creation rejected", { code: created.error.code, status: created.error.status });
       user = created.data.user;
       if (!user) user = await findUser();
-      if (!user) return failure("O serviço de contas não aceitou a criação do acesso móvel. Nenhuma proteção de senha foi desativada.");
+      if (!user) return failure(created.error?.code === "weak_password" ? "O serviço de contas recusou a senha inicial exigida pelo produto. O acesso não foi criado e nenhuma proteção de senha foi desativada." : "O serviço de contas não aceitou a criação do acesso móvel. Nenhuma proteção de senha foi desativada.");
     }
     const [roles, userLink] = await Promise.all([
       supabaseAdmin.from("user_roles").select("role").eq("user_id", user.id),
