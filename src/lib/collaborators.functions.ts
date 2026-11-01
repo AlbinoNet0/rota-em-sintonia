@@ -174,6 +174,16 @@ export const provisionMobileAccess = createServerFn({ method: "POST" })
       collaboratorUser: existingLink?.user_id ?? null,
     });
     if (conflict) return failure(conflict);
+    const reset = await supabaseAdmin.auth.admin.updateUserById(user.id, {
+      password: INITIAL_MOBILE_PASSWORD,
+      email_confirm: true,
+    });
+    if (reset.error)
+      return failure(
+        reset.error.code === "weak_password"
+          ? "O Auth recusou a senha inicial 123456. O vínculo não foi criado e a política de senha permaneceu intacta."
+          : "Não foi possível definir a senha inicial. O vínculo não foi criado.",
+      );
     const linked = await context.supabase.rpc("admin_link_collaborator", {
       _user_id: user.id,
       _collaborator_id: collaborator.id,
@@ -181,14 +191,6 @@ export const provisionMobileAccess = createServerFn({ method: "POST" })
     if (linked.error)
       return failure(
         "Vínculo não realizado: confira se o colaborador continua ativo e se não há outra conta vinculada. Nenhum vínculo foi substituído.",
-      );
-    const reset = await supabaseAdmin.auth.admin.updateUserById(user.id, {
-      password: INITIAL_MOBILE_PASSWORD,
-      email_confirm: true,
-    });
-    if (reset.error)
-      return failure(
-        "A conta foi vinculada, mas o serviço recusou a reposição da senha inicial. Tente novamente; nenhuma proteção de senha foi desativada.",
       );
     return {
       ok: true as const,
