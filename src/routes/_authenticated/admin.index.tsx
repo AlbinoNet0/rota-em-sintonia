@@ -9,7 +9,8 @@ import {
   PlayCircle,
   UserCheck,
 } from "lucide-react";
-import { useStore, fmtDateTime, fmtDuration } from "@/lib/store";
+import { fmtDateTime, fmtDuration } from "@/lib/store";
+import { useOperations } from "@/lib/use-operations";
 import { overviewIndicators } from "@/features/dashboard/overview-indicators";
 import { splitDashboardRoutes } from "@/features/dashboard/dashboard-routes";
 import { PageHeader } from "@/components/admin-ui";
@@ -35,14 +36,14 @@ const typeLabel = {
   inicio: "Início de execução",
   marcador: "Marcador de passagem",
   ocorrencia: "Ocorrência",
-  localizacao: "Amostra de localização (simulada)",
+  localizacao: "Amostra de localização",
   finalizacao: "Finalização",
 } as const;
 
 const surface = "rounded-xl border-2 border-foreground/20 bg-card shadow-[0_4px_14px_rgba(0,0,0,0.06)]";
 
 function Overview() {
-  const { state } = useStore();
+  const { data: state } = useOperations();
   const { routes, collaborators, vehicles, events } = state;
   const indicators = overviewIndicators(state);
   const { active, history } = splitDashboardRoutes(routes);
@@ -277,8 +278,7 @@ function Overview() {
           </section>
         </div>
         <p className="mt-5 border-t border-foreground/10 pt-4 text-xs text-muted-foreground">
-          Eventos apenas locais não entram no panorama até serem transmitidos; a validação
-          continua simulada.
+          Dados da base operacional compartilhada com o aplicativo; eventos ainda na fila do aparelho só aparecem após serem aceitos pelo servidor.
         </p>
       </details>
     </>
