@@ -1,24 +1,21 @@
 # Rota Em Sintonia
 
-> **Atualização da arquitetura (30/10/2026):** a entrada do protótipo utiliza login central e permissões verificadas no Supabase, em vez da antiga escolha pública de perfil descrita nos requisitos históricos abaixo. A Visão Geral atualizada oferece quatro indicadores no Panorama geral e um card separado de marcadores. Consulte [Arquitetura](docs/ARQUITETURA.md) e [Backups](docs/BACKUP_E_RECUPERACAO.md).
+> **Arquitetura atual (2/11/2026):** a administração é uma aplicação web Lovable usada em desktop, com colaboradores, veículos, rotas, atribuições, eventos, visão geral e relatórios persistidos no Supabase. O APK Android nativo (Kotlin, Compose, Room e WorkManager) usa o mesmo banco pelas RPCs móveis. A integração do painel com a base está implementada; o teste de execução no APK físico/emulador ainda precisa ser concluído com uma conta de teste. **Este projeto não tem JavaFX.** Consulte [Arquitetura](docs/ARQUITETURA.md), [Visão Geral](docs/VISAO_GERAL.md) e [Backups](docs/BACKUP_E_RECUPERACAO.md).
 
-
-Crie um protótipo web navegável, funcional e visualmente refinado para o Sistema de Gerenciamento de Rotas, usando os requisitos abaixo como fonte de verdade.
+> As seções seguintes preservam o briefing visual original do protótipo; referências a dados simulados, JavaFX ou backend futuro não descrevem a arquitetura atual.
 
 ## 1. Conceito principal: duas aplicações integradas
 
-O sistema é composto por DUAS APLICAÇÕES DISTINTAS, integradas ao mesmo ambiente central:
+O produto tem duas aplicações distintas conectadas ao mesmo ambiente operacional:
 
-1. **Aplicação Desktop Administrativa:** destinada aos administradores do setor de transporte.
-2. **Aplicação Mobile Operacional:** destinada aos colaboradores que executam as rotas em dispositivos Android.
+1. **Aplicação Web Administrativa (desktop):** usada por administradores para gerenciar colaboradores, veículos, rotas, atribuições, ocorrências, marcadores, relatórios e estados recebidos do aplicativo.
+2. **Aplicação Android Operacional:** aplicativo nativo Kotlin para colaboradores executarem rotas, inclusive offline, com persistência local em Room e sincronização com o Supabase.
 
-Não apresente isso como uma única interface que apenas muda de tamanho. Crie duas experiências próprias, com navegação e prioridades adequadas a cada perfil, dentro de um único produto integrado. As duas aplicações devem representar os mesmos dados compartilhados: colaboradores, veículos, rotas, atribuições, execuções, ocorrências, marcadores de passagem e estados de sincronização.
+O painel web e o APK compartilham os dados operacionais por meio do Supabase. A rota `/mobile` no navegador permanece uma demonstração e não substitui o APK nem valida o fluxo nativo.
 
-Como este protótipo será criado no Lovable, represente as aplicações como áreas navegáveis distintas do protótipo, por exemplo, `/admin` e `/mobile`. Inclua uma entrada de demonstração que permita escolher ou alternar entre os perfis **Administrador** e **Colaborador**.
+A aplicação web usa React, TypeScript e TanStack Start; o banco operacional é PostgreSQL no Supabase, protegido por autenticação, funções administrativas e RLS. O Android usa as RPCs `mobile_pull`, `mobile_push_events` e `mobile_respond_change`. O código Android está na [PR #4](https://github.com/AlbinoNet0/rota-em-sintonia/pull/4), que ainda está em rascunho.
 
-A arquitetura prevista para a solução final é cliente-servidor: clientes integrados a um backend central, com API REST protegida por HTTPS. Java e JavaFX são previstos para a aplicação desktop; Java e Spring Boot, para o backend; Kotlin e Android SDK, para o aplicativo Android; MariaDB, para a persistência central; Room sobre SQLite, para dados locais no Android.
-
-O protótipo do Lovable deve servir como referência visual e funcional. Não afirme que ele já é a aplicação nativa JavaFX ou Android, nem que implementa um backend real. Use dados demonstrativos compartilhados entre as duas áreas e organize a interface de modo que possa ser conectada futuramente à API central.
+**Estado de validação:** as funções de persistência e o contrato das RPCs estão disponíveis; a confirmação completa em dispositivo Android depende de uma conta móvel de teste e da instalação do APK. Não use os dados locais da demonstração como prova de sincronização.
 
 ## 2. Identidade visual
 
