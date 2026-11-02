@@ -1,12 +1,20 @@
 # Development roadmap
 
+## Integração operacional web ↔ Android (02/11/2026)
+
+- [x] Persistir rotas e versões de pontos pela RPC administrativa atômica e validar atribuições no servidor.
+- [x] Conectar telas admin de rotas, veículos, acompanhamento, visão geral e relatórios às tabelas compartilhadas do Supabase.
+- [x] Separar a lista administrativa de colaboradores do StoreProvider/localStorage.
+- [x] Documentar o contrato compartilhado e manter `/mobile` web identificada como demonstração.
+- [ ] Executar o fluxo com conta móvel de teste e APK instalado em aparelho/emulador; a simulação web não substitui essa verificação.
+
 - [x] Implement mobile Auth provisioning/reset with administrator/MFA authorization and conflict-safe linking.
 - [x] Persist collaborator registrations/status in Cloud and expose the explicit mobile access action.
 - [x] Apply active-collaborator access migration; verify grants, rule tests and signed-in save/read.
 - [ ] Complete OP-1057 provisioning and Android login verification — Cloud Auth rejects the required initial password with weak_password (422); requires an approved compatible product password, without weakening account security.
 
 - [ ] Remove source comments from app-owned editable code, preserving generated files.
-- [ ] Android APK request — native APK packaging is outside the supported web environment; offer Android home-screen installation.
+- [ ] Draft PR #4 contains the native Android app and APK workflow; validate the current head build and install the artifact on a device.
 
 - [ ] Add validated username profiles, email verification and secure password recovery.
 - [ ] Protect administration with explicit roles and server-side checks; add role management.
