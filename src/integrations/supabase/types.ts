@@ -389,9 +389,27 @@ export type Database = {
     }
     Functions: {
       account_mfa_satisfied: { Args: never; Returns: boolean }
+      admin_assign_route: {
+        Args: {
+          _collaborator_id: string
+          _route_id: string
+          _vehicle_id: string
+        }
+        Returns: Json
+      }
       admin_link_collaborator: {
         Args: { _collaborator_id: string; _user_id: string }
         Returns: undefined
+      }
+      admin_save_route: {
+        Args: {
+          _code: string
+          _expected_version?: number
+          _id: string
+          _name: string
+          _points: Json
+        }
+        Returns: Json
       }
       has_role: {
         Args: {
