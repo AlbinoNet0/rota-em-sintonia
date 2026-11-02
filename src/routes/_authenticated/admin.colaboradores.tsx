@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Plus,
@@ -20,8 +20,8 @@ import {
 } from "@/lib/collaborators.functions";
 import { toast } from "sonner";
 import { formatPhone, isValidPhone } from "@/lib/registration-rules";
-import { hasCollaboratorHistory } from "@/lib/operation-rules";
-import { useStore, type Collaborator, type CollabStatus } from "@/lib/store";
+import type { Collaborator, CollabStatus } from "@/lib/store";
+import { useOperations } from "@/lib/use-operations";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
 import { Pill, EmptyState } from "@/components/status";
 import { Button } from "@/components/ui/button";
@@ -55,7 +55,7 @@ export const Route = createFileRoute("/_authenticated/admin/colaboradores")({
 type Form = { id?: string; name: string; matricula: string; phone: string; status: CollabStatus };
 
 function Page() {
-  const { state, hydrated, replaceCollaborators } = useStore();
+  const { data: operations } = useOperations();
   const initial = Route.useLoaderData();
   const [collaborators, setCollaborators] = useState<Collaborator[]>(() => initial);
   const [busy, setBusy] = useState(false);
@@ -64,9 +64,6 @@ function Page() {
   const persist = useServerFn(saveCollaborator);
   const remove = useServerFn(removeCollaborator);
   const provision = useServerFn(provisionMobileAccess);
-  useEffect(() => {
-    if (hydrated) replaceCollaborators(collaborators);
-  }, [collaborators, hydrated, replaceCollaborators]);
   const reload = async () => setCollaborators(await read());
   const toggleCollaborator = async (id: string) => {
     const collaborator = collaborators.find((c) => c.id === id);
@@ -107,7 +104,7 @@ function Page() {
       (c.name + c.matricula).toLowerCase().includes(q.toLowerCase()),
   );
   const routesOf = (id: string) =>
-    state.routes.filter((r) => r.collaboratorId === id && r.status !== "finalizada");
+    operations.routes.filter((r) => r.collaboratorId === id && r.status !== "finalizada" && r.status !== "incompleta");
 
   const save = async () => {
     if (!form) return;
@@ -311,7 +308,7 @@ function Page() {
                           onClick={() =>
                             setConfirmDel({
                               ...c,
-                              hasHistory: c.hasHistory || hasCollaboratorHistory(state, c.id),
+                              hasHistory: c.hasHistory,
                             })
                           }
                           aria-label={`Excluir ${c.name}`}
