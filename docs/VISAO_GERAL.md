@@ -1,15 +1,11 @@
 # Visão Geral administrativa
 
-A tela \`/admin\` mantém **uma barra horizontal compacta** com quatro indicadores, calculados por \`src/features/dashboard/overview-indicators.ts\`: rotas em andamento, colaboradores disponíveis, ocorrências e dados a validar (número de rotas distintas com pendências).
+A tela `/admin` usa dados consultados no Supabase por funções administrativas protegidas. Os indicadores e cards são calculados sobre as rotas, colaboradores, veículos e eventos existentes na base operacional; não usa as rotas fictícias do StoreProvider como substituto em caso de falha.
 
-Abaixo da barra, o painel apresenta **cards das rotas não encerradas**, ordenados por status: em andamento, atribuída, disponível e rascunho. Cada card usa campos do estado original, sem gerar informações falsas:
+A barra mostra rotas em andamento, colaboradores disponíveis, ocorrências confirmadas e dados pendentes de validação. Os cards exibem rotas não encerradas com status, ID, pontos vigentes, colaborador, veículo e marcadores recebidos. O histórico apresenta execuções encerradas e eventos confirmados.
 
-- Código e nome da rota, status, ID real da rota;
-- Número de pontos de passagem;
-- Colaborador associado e veículo (placa e modelo), com indicação quando não atribuídos;
-- Marcadores de passagem já conhecidos pelo ambiente central simulado;
-- Link para a tela de acompanhamento.
+Os marcadores e ocorrências só aparecem como confirmados depois de o Android enviar o evento e o Supabase aceitá-lo em `route_events`. A finalização depende da confirmação do servidor. O relatório usa esses mesmos dados e permite filtrar, imprimir e exportar CSV.
 
-Ao fim da página, um **Histórico recolhível** apresenta rotas finalizadas/incompletas e atividades recentes recebidas. Essa separação é feita por \`src/features/dashboard/dashboard-routes.ts\`.
+As consultas são atualizadas por Supabase Realtime e por uma nova leitura a cada 30 segundos como fallback. Em caso de erro, a tela informa a falha; dados locais da demonstração não são apresentados como se fossem registros oficiais.
 
-A barra e os cards são responsivos e têm bordas finas e discretas. Os dados de execução e confirmação seguem simulados e locais, conforme a arquitetura original do protótipo.
+A experiência `/mobile` no navegador continua sendo uma demonstração. A operação de colaboradores é feita no APK Android nativo.
