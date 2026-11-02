@@ -9,18 +9,16 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-## Prototype architecture
-- Keep shared demonstration data in StoreProvider with pure operational guards in operation-rules; the prototype must not imply a real central backend.
-- Cache assigned route definitions on demonstrative login or explicit refresh; event synchronization updates cached execution status only, and active-route point changes require mobile confirmation, to preserve loaded offline definitions.
-- Use separate administrative leaf routes and a mobile operational screen with task tabs so both experiences keep their own navigation.
-- Use deterministic configurable simulated confirmation failures rather than random results so synchronization can be demonstrated and tested reliably.
-- Reuse a failed finalization event on retry so confirmed completion does not leave a duplicate pending finalization.
-- Keep registration normalization and validation in browser-safe pure helpers so equivalent plate formats cannot evade duplicate checks.
-- Print execution reports from the filtered on-screen dataset using print CSS and the browser PDF destination, avoiding a second report data source.
-- Simulated change expiration is opt-in per request, starts at device receipt with a persisted deadline, and never mutates route definitions, cached points or execution events; enforce the deadline in store responses as well as timers.
-- Cloud username profiles are separate from protected role rows; signup never grants administration, server middleware revalidates users and MFA, and role changes use an authorized database function with audit events to prevent privilege escalation.
-- Private prototype snapshots use owner-scoped RLS and authenticated server functions with revision compare-and-swap, while operational state remains demonstrative and save/load is explicit.
-- Administrative routes live inside the managed authenticated subtree with a server-verified role gate; account security remains accessible for second-factor challenges. Account passwords and TOTP secrets are handled by Cloud Auth, never by the demonstration store.
-- Keep one root Cloud auth subscriber and the managed client-only authenticated gate; private workspace routes live under that gate and logout clears private query cache and loaded local data.
-- Collaborator administration reads and writes Cloud via administrator-protected server functions and mirrors confirmed registrations into the demo store; preserve text IDs and leave demonstration route execution unchanged.
-- Mobile account provisioning dynamically loads the privileged Auth client only after administrator/MFA authorization, uses pure canonical identity rules, and links with the authenticated conflict-safe RPC before resetting an existing account password; inactive collaborators lose operational access through the database helper.
+## Current architecture
+- The administrative product is a desktop-oriented web application built with TanStack Start, React and TypeScript. Operational collaborators, vehicles, routes, route points, events and changes are authoritative in shared Supabase tables.
+- Admin pages use administrator-protected server functions and the existing database RPCs for atomic route/point saves and assignments. Preserve admin/MFA checks, RLS, optimistic route versions and the existing Android RPC payload.
+- Never use StoreProvider seed data or localStorage as the source of truth for administrative routes, assignments, vehicles, dashboard, reports or collaborator history. The collaborator admin must read/write Supabase and must not mirror records into StoreProvider.
+- The browser route `/mobile` remains an explicitly demonstrative experience. Keep its simulated offline/network controls separate from the native Android app; do not claim a browser simulation verifies APK synchronization.
+- The Android application is Kotlin/Jetpack Compose with Room and WorkManager. It uses `mobile_pull`, `mobile_push_events` and `mobile_respond_change`; preserve offline definitions, idempotent event IDs and server confirmation semantics.
+- Route point edits create a new route version. Keep historical point versions and immutable route events; do not delete/rewrite operational history. Add schema changes only as new, additive migrations.
+- The dashboard and execution reports derive confirmed starts, markers, incidents and finalization from rows accepted into `route_events` and the corresponding route status. Use Realtime invalidation with a polling fallback.
+- Keep `/admin` inside the server-verified administrator subtree. Server functions validate with Zod and use `requireAdministrator`; never expose the service role or store account passwords/TOTP secrets in the client.
+- Private prototype snapshots remain separate from operational data and use owner-scoped RLS and revision compare-and-swap. They are not a backup or source of truth for routes.
+- Use deterministic simulation only for `/mobile` browser demonstration and its tests. Operational routes and event acknowledgments must come from Supabase.
+- Preserve route IDs and collaborator text IDs already present in the database. Collaborator deactivation must continue to revoke mobile operational access through the database helper.
+- Avoid rewriting published Git history: no force push, rebase, amend or squash. Commits on the connected branch sync back to Lovable.
