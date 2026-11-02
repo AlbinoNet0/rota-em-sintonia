@@ -1,0 +1,141 @@
+import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { requireAdministrator } from "./account-security";
+import { mapOperations, operationErrorMessage } from "./operations-mapping";
+
+const id = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
+const pointSchema = z.object({
+  id,
+  name: z.string().trim().min(1).max(120),
+  address: z.string().trim().min(1).max(200),
+});
+export const routeInputSchema = z.object({
+  id: id.optional(),
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9-]{1,29}$/, "Código inválido"),
+  name: z.string().trim().min(2).max(120),
+  points: z.array(pointSchema).min(1).max(100),
+  expectedVersion: z.number().int().positive().optional(),
+});
+export const assignInputSchema = z.object({
+  routeId: id,
+  collaboratorId: id.nullable(),
+  vehicleId: id.nullable(),
+});
+export const vehicleInputSchema = z.object({
+  id: id.optional(),
+  plate: z.string().trim().toUpperCase().regex(/^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/, "Placa inválida"),
+  model: z.string().trim().min(1).max(80),
+  capacity: z.string().trim().max(40),
+  status: z.enum(["disponivel", "em_uso", "manutencao", "inativo"]),
+});
+export const changeInputSchema = z.object({
+  routeId: id,
+  description: z.string().trim().min(1).max(500),
+  points: z.array(pointSchema).min(1).max(100),
+  expiresInSeconds: z.number().int().min(0).max(86400),
+});
+
+export const loadOperations = createServerFn({ method: "GET" })
+  .middleware([requireAdministrator])
+  .handler(async ({ context }) => {
+    setResponseHeader("Cache-Control", "no-store");
+    const s = context.supabase;
+    const [c, v, r, p, e, ch] = await Promise.all([
+      s.from("collaborators").select("id,name,matricula,phone,status").order("name"),
+      s.from("vehicles").select("id,plate,model,capacity,status").order("plate"),
+      s.from("routes").select("id,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at").order("code"),
+      s.from("route_points").select("id,route_id,route_version,position,name,address"),
+      s.from("route_events").select("id,route_id,collaborator_id,event_type,point_id,note,category,lat,lng,accuracy,occurred_at,received_at").order("occurred_at"),
+      s.from("route_changes").select("id,route_id,description,new_points,status,expires_at,created_at,responded_at").order("created_at"),
+    ]);
+    const err = c.error || v.error || r.error || p.error || e.error || ch.error;
+    if (err) throw new Error("INTERNAL: Não foi possível consultar a base operacional.");
+    return mapOperations({
+      collaborators: c.data ?? [],
+      vehicles: v.data ?? [],
+      routes: r.data ?? [],
+      points: p.data ?? [],
+      events: e.data ?? [],
+      changes: ch.data ?? [],
+    });
+  });
+
+export const saveRoute = createServerFn({ method: "POST" })
+  .middleware([requireAdministrator])
+  .inputValidator((input: unknown) => routeInputSchema.parse(input))
+  .handler(async ({ context, data }) => {
+    const { data: result, error } = await context.supabase.rpc("admin_save_route", {
+      _id: data.id ?? (null as unknown as string),
+      _code: data.code,
+      _name: data.name,
+      _points: data.points,
+      _expected_version: data.expectedVersion ?? (null as unknown as number),
+    });
+    if (error) return { ok: false as const, message: operationErrorMessage(error.message) };
+    return { ok: true as const, route: result as { id: string; version: number } };
+  });
+
+export const assignRoute = createServerFn({ method: "POST" })
+  .middleware([requireAdministrator])
+  .inputValidator((input: unknown) => assignInputSchema.parse(input))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("admin_assign_route", {
+      _route_id: data.routeId,
+      _collaborator_id: data.collaboratorId as string,
+      _vehicle_id: data.vehicleId as string,
+    });
+    if (error) return { ok: false as const, message: operationErrorMessage(error.message) };
+    return { ok: true as const };
+  });
+
+export const saveVehicle = createServerFn({ method: "POST" })
+  .middleware([requireAdministrator])
+  .inputValidator((input: unknown) => vehicleInputSchema.parse(input))
+  .handler(async ({ context, data }) => {
+    const plate = data.plate.replace("-", "");
+    const row = { plate, model: data.model, capacity: data.capacity, status: data.status, updated_at: new Date().toISOString() };
+    const result = data.id
+      ? await context.supabase.from("vehicles").update(row).eq("id", data.id).select("id").single()
+      : await context.supabase.from("vehicles").insert({ id: "v" + crypto.randomUUID().replace(/-/g, ""), ...row }).select("id").single();
+    if (result.error)
+      return { ok: false as const, message: result.error.code === "23505" ? "Placa já cadastrada." : "Não foi possível salvar o veículo." };
+    return { ok: true as const };
+  });
+
+export const createRouteChange = createServerFn({ method: "POST" })
+  .middleware([requireAdministrator])
+  .inputValidator((input: unknown) => changeInputSchema.parse(input))
+  .handler(async ({ context, data }) => {
+    const s = context.supabase;
+    const { data: route, error } = await s.from("routes").select("id,status,version").eq("id", data.routeId).single();
+    if (error || !route) return { ok: false as const, message: "Rota não encontrada." };
+    if (route.status !== "em_andamento") return { ok: false as const, message: "Somente rotas em andamento recebem solicitações de alteração." };
+    const open = await s.from("route_changes").select("id").eq("route_id", route.id).in("status", ["pendente", "recebida"]);
+    if (open.error) return { ok: false as const, message: "Não foi possível verificar solicitações abertas." };
+    if (open.data.length) return { ok: false as const, message: "Já existe uma solicitação aguardando o aplicativo." };
+    const inserted = await s.from("route_changes").insert({
+      route_id: route.id,
+      base_version: route.version,
+      description: data.description,
+      new_points: data.points,
+      expires_at: data.expiresInSeconds ? new Date(Date.now() + data.expiresInSeconds * 1000).toISOString() : null,
+      created_by: context.userId,
+    });
+    if (inserted.error) return { ok: false as const, message: "Não foi possível registrar a solicitação." };
+    return { ok: true as const };
+  });
+
+export const closeRouteChange = createServerFn({ method: "POST" })
+  .middleware([requireAdministrator])
+  .inputValidator((input: unknown) => z.object({ changeId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    const result = await context.supabase
+      .from("route_changes")
+      .update({ status: "expirada", responded_at: new Date().toISOString() })
+      .eq("id", data.changeId)
+      .in("status", ["pendente", "recebida"])
+      .select("id");
+    if (result.error || !result.data.length) return { ok: false as const, message: "A solicitação já foi respondida ou encerrada." };
+    return { ok: true as const };
+  });
