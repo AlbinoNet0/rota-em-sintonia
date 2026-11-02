@@ -7,6 +7,7 @@ import { readAccountAccess } from "@/lib/accounts.functions";
 import { permitsAdministration } from "@/lib/account-schema";
 import { redirect } from "@tanstack/react-router";
 import { CloudAccountLink } from "@/components/cloud-account-link";
+import { useOperationsRealtime } from "@/lib/use-operations";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -37,6 +38,7 @@ const nav = [
 ] as const;
 
 function AdminLayout() {
+  useOperationsRealtime();
   const { accountAccess } = Route.useRouteContext();
   const path = useRouterState({ select: (r) => r.location.pathname });
   const { reset } = useStore();
