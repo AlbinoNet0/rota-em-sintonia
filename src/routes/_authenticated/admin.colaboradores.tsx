@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Plus,
@@ -49,15 +49,16 @@ export const Route = createFileRoute("/_authenticated/admin/colaboradores")({
     ],
   }),
   component: Page,
-  loader: () => listCollaborators(),
 });
 
 type Form = { id?: string; name: string; matricula: string; phone: string; status: CollabStatus };
 
 function Page() {
-  const { data: operations } = useOperations();
-  const initial = Route.useLoaderData();
-  const [collaborators, setCollaborators] = useState<Collaborator[]>(() => initial);
+  const { data: operations, loading: operationsLoading } = useOperations();
+  const [collaborators, setCollaborators] = useState<Collaborator[]>(operations.collaborators);
+  useEffect(() => {
+    setCollaborators(operations.collaborators);
+  }, [operations.collaborators]);
   const [busy, setBusy] = useState(false);
   const [provisioningId, setProvisioningId] = useState<string | null>(null);
   const read = useServerFn(listCollaborators);
@@ -198,7 +199,9 @@ function Page() {
             <option value="inativo">Inativos</option>
           </select>
         </div>
-        {list.length === 0 ? (
+        {list.length === 0 && operationsLoading ? (
+          <p role="status" className="py-8 text-center text-sm text-muted-foreground">Carregando colaboradores…</p>
+        ) : list.length === 0 ? (
           <EmptyState title="Nenhum colaborador encontrado" text="Ajuste a busca ou o filtro." />
         ) : (
           <div className="overflow-x-auto">
