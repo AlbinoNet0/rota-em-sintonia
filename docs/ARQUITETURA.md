@@ -1,25 +1,27 @@
-# Arquitetura do protótipo
+# Arquitetura atual
 
-O Rota Em Sintonia é um protótipo web com TanStack Start, React, TypeScript e Tailwind. Autenticação e cópias privadas utilizam Supabase. A execução de rotas, os eventos de operação e as confirmações continuam demonstrativos.
+## Aplicações
 
-## Estrutura existente (preservada)
+- **Administração em desktop:** aplicação web Lovable com React, TypeScript e TanStack Start. Autenticação e autorização são verificadas no servidor; operações administrativas usam server functions protegidas por administrador/MFA.
+- **Operação em Android:** app nativo Kotlin/Jetpack Compose com Room para cache e fila offline e WorkManager para sincronização. O código está na [PR #4](https://github.com/AlbinoNet0/rota-em-sintonia/pull/4), ainda em rascunho.
+- **`/mobile` no navegador:** demonstração interativa separada. Não é o APK e não comprova a sincronização nativa.
 
-- \`src/routes\`: páginas vinculadas à convenção do TanStack Router. Em particular, \`_authenticated\` contém as áreas protegidas. Não mover páginas sem atualizar o roteamento gerado.
-- \`src/components\`: interface compartilhada.
-- \`src/lib\`: controle de acesso, modelo e estado demonstrativo, regras operacionais.
-- \`src/features/dashboard\`: funções puras de cálculo dos indicadores. Separadas de apresentação e autenticação.
-- \`src/test\`: testes Vitest.
-- \`src/integrations\`: autenticação Supabase, serviços.
-- \`drizzle\` e \`supabase\`: esquema e configuração dos serviços.
-- \`.github/workflows\`: pipeline de verificações.
-- \`scripts\`: operações manuais, como backup independente do histórico.
+## Fonte de dados e fluxo
 
-## Fluxos
+O PostgreSQL do Supabase é a fonte compartilhada para colaboradores, veículos, rotas, pontos versionados, eventos de execução e solicitações de alteração. O painel usa funções administrativas e RLS; rotas e pontos são salvos atomicamente por `admin_save_route`, e atribuições são validadas no servidor por `admin_assign_route`.
 
-A entrada \`/\` redireciona conforme autenticação Supabase e permissões conferidas no servidor. Administradores seguem para \`/admin\`, e usuários comuns para \`/mobile\` após eventual MFA. A seleção de colaborador fictício no mobile não equivale à identidade autenticada; não permite elevar permissões.
+O Android autentica o colaborador vinculado e usa as RPCs `mobile_pull`, `mobile_push_events` e `mobile_respond_change`. O APK baixa rotas atribuídas/em andamento, guarda definições e eventos localmente quando está offline e envia eventos com identificadores idempotentes. A execução só é considerada confirmada no painel quando o evento aparece em `route_events` e o servidor atualiza o status da rota.
 
-## Indicadores
+O dashboard, o acompanhamento e os relatórios leem o banco compartilhado. Realtime invalida as consultas quando chegam eventos, rotas ou alterações; uma atualização periódica de 30 segundos serve de fallback.
 
-O Panorama geral mostra rotas em andamento, colaboradores ativos sem rota aberta, ocorrências conhecidas e número de rotas distintas aguardando confirmação/validação simulada. Card abaixo mostra quantidade de marcadores conhecidos, separando confirmados dos enviados.
+## Segurança e histórico
 
-**Limitação:** dados operacionais não são compartilhados em tempo real entre dispositivos por um backend de produção. O sistema final JavaFX, Kotlin, Spring Boot e MariaDB não está implementado neste projeto web.
+- Server functions do painel exigem o middleware administrativo existente e validam os dados com Zod.
+- RLS limita a administração a contas autorizadas e o app a rotas vinculadas ao colaborador autenticado.
+- A chave `service_role` permanece no servidor. Senhas e segredos MFA não ficam no estado da aplicação.
+- Editar uma rota cria uma versão nova dos pontos; eventos operacionais são mantidos como histórico.
+- `prototype_workspaces` guarda snapshots privados separados da base operacional e não é fonte de verdade nem mecanismo de sincronização.
+
+## Validação
+
+A integração web com a base e o contrato das RPCs podem ser verificados no backend. O fluxo nativo completo ainda depende de uma conta móvel de teste e de instalar/executar o APK em aparelho ou emulador; a rota web `/mobile` não substitui essa validação.
