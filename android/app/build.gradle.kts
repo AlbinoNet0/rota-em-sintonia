@@ -1,3 +1,4 @@
+import java.net.URI
 import groovy.json.JsonOutput
 
 plugins {
@@ -24,7 +25,7 @@ fun backendConfig(name: String, viteName: String): String {
 
 val supabaseUrl = backendConfig("SUPABASE_URL", "VITE_SUPABASE_URL")
 val supabasePublishableKey = backendConfig("SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY")
-val parsedSupabaseUri = runCatching { java.net.URI(supabaseUrl) }.getOrNull()
+val parsedSupabaseUri = runCatching { URI(supabaseUrl) }.getOrNull()
 val supabaseUrlIsValid = parsedSupabaseUri?.let {
     it.scheme == "https" && !it.host.isNullOrBlank()
 } == true
