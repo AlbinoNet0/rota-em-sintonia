@@ -56,6 +56,9 @@ type Form = { id?: string; name: string; matricula: string; phone: string; statu
 function Page() {
   const { data: operations, loading: operationsLoading } = useOperations();
   const [collaborators, setCollaborators] = useState<Collaborator[]>(operations.collaborators);
+  const [mobileAccessByCollaborator, setMobileAccessByCollaborator] = useState<Record<string, boolean>>({});
+  const [mobileAccessLoaded, setMobileAccessLoaded] = useState(false);
+  const [mobileAccessLoadFailed, setMobileAccessLoadFailed] = useState(false);
   useEffect(() => {
     setCollaborators(operations.collaborators);
   }, [operations.collaborators]);
@@ -65,7 +68,37 @@ function Page() {
   const persist = useServerFn(saveCollaborator);
   const remove = useServerFn(removeCollaborator);
   const provision = useServerFn(provisionMobileAccess);
-  const reload = async () => setCollaborators(await read());
+  const reload = async () => {
+    const rows = await read();
+    setCollaborators(rows);
+    setMobileAccessByCollaborator(
+      Object.fromEntries(rows.map((row) => [row.id, row.mobileAccessReady])),
+    );
+    setMobileAccessLoaded(true);
+    setMobileAccessLoadFailed(false);
+  };
+
+  useEffect(() => {
+    let active = true;
+    read()
+      .then((rows) => {
+        if (!active) return;
+        setCollaborators(rows);
+        setMobileAccessByCollaborator(
+          Object.fromEntries(rows.map((row) => [row.id, row.mobileAccessReady])),
+        );
+        setMobileAccessLoaded(true);
+      })
+      .catch(() => {
+        if (active) {
+          setMobileAccessLoaded(true);
+          setMobileAccessLoadFailed(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [read]);
   const toggleCollaborator = async (id: string) => {
     const collaborator = collaborators.find((c) => c.id === id);
     if (!collaborator) return;
@@ -164,7 +197,7 @@ function Page() {
       />
 
       <p className="mb-4 text-sm text-muted-foreground">
-        A matrícula é gerada automaticamente no formato OP-WXYZ (W de 1 a 9), por exemplo OP-1057. Apenas colaboradores ativos recebem acesso móvel. No APK, use a matrícula completa com hífen e a senha inicial <strong>Lab12345!</strong>. Criar/Repor acesso móvel redefine a senha.
+        A matrícula é gerada automaticamente no formato OP-WXYZ (W de 1 a 9), por exemplo OP-1057. Apenas colaboradores ativos com vínculo pronto recebem acesso ao APK. O app lista somente as rotas atribuídas ao colaborador e sincroniza os eventos pelo banco compartilhado. No APK, use a matrícula completa com hífen e a senha inicial <strong>Lab12345!</strong>. Criar/Repor acesso móvel redefine a senha.
       </p>
 
       <div className="card-surface p-4">
@@ -211,6 +244,7 @@ function Page() {
                   <th className="py-2 pr-3 font-semibold">Nome</th>
                   <th className="pr-3 font-semibold">Matrícula</th>
                   <th className="pr-3 font-semibold">Situação</th>
+                  <th className="pr-3 font-semibold">Acesso no APK</th>
                   <th className="pr-3 font-semibold">Rotas atribuídas</th>
                   <th className="text-right font-semibold">Ações</th>
                 </tr>
@@ -237,6 +271,19 @@ function Page() {
                       )}
                     </td>
                     <td className="pr-3">
+                      {c.status !== "ativo" ? (
+                        <Pill tone="muted" icon={Ban}>Bloqueado</Pill>
+                      ) : mobileAccessLoadFailed ? (
+                        <span className="text-muted-foreground">Indisponível</span>
+                      ) : !mobileAccessLoaded ? (
+                        <span className="text-muted-foreground">Verificando…</span>
+                      ) : mobileAccessByCollaborator[c.id] ? (
+                        <Pill tone="success" icon={CheckCircle2}>Pronto</Pill>
+                      ) : (
+                        <Pill tone="muted" icon={KeyRound}>Pendente</Pill>
+                      )}
+                    </td>
+                    <td className="pr-3">
                       {routesOf(c.id)
                         .map((r) => r.code)
                         .join(", ") || <span className="text-muted-foreground">Nenhuma</span>}
@@ -257,8 +304,10 @@ function Page() {
                             setProvisioningId(c.id);
                             try {
                               const result = await provision({ data: { collaboratorId: c.id } });
-                              if (result.ok) toast.success(result.message);
-                              else toast.error(result.message);
+                              if (result.ok) {
+                                toast.success(result.message);
+                                await reload();
+                              } else toast.error(result.message);
                             } catch {
                               toast.error(
                                 "Não foi possível preparar o acesso móvel. Confirme sua permissão e tente novamente.",
