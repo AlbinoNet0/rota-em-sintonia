@@ -1,8 +1,12 @@
 package br.com.lacmar.rotaemsintonia.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +53,14 @@ import br.com.lacmar.rotaemsintonia.data.MfaPrompt
 import br.com.lacmar.rotaemsintonia.data.RouteEntity
 import br.com.lacmar.rotaemsintonia.sync.SyncScheduler
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private data class PendingVisitAction(val routeId: String, val type: String, val pointId: String)
+
+private val routeDateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.of("America/Sao_Paulo"))
+private fun formatRouteDate(value: String): String = runCatching { routeDateFormatter.format(Instant.parse(value)) }.getOrDefault(value)
 
 @Composable
 fun RotaApp() {
@@ -90,6 +102,65 @@ fun RotaApp() {
     val points by graph.database.pointDao()
         .observe(userId, selectedRouteId.orEmpty(), activeRoute?.version ?: 0)
         .collectAsState(initial = emptyList())
+    var pendingVisit by remember { mutableStateOf<PendingVisitAction?>(null) }
+
+    fun recordAction(routeId: String, type: String, pointId: String?, note: String?, category: String?) {
+        busy = true
+        scope.launch {
+            try {
+                if (type == "chegada_unidade" || type == "saida_unidade") {
+                    graph.repository.recordVisitEvent(routeId, type, requireNotNull(pointId))
+                } else {
+                    graph.repository.recordEvent(routeId, type, pointId, note, category)
+                }
+                val actionName = if (type == "chegada_unidade") "Chegada" else if (type == "saida_unidade") "Saída" else "Registro"
+                postNotice(if (online) "$actionName salva no aparelho e enviada para sincronização com o painel."
+                    else "$actionName salva neste aparelho; será enviada quando houver internet.")
+            } catch (error: Exception) {
+                postError(error, "Não foi possível registrar esta ação. Os dados locais foram preservados.")
+            } finally { busy = false }
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { permissions ->
+        val action = pendingVisit
+        pendingVisit = null
+        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        ) {
+            action?.let { recordAction(it.routeId, it.type, it.pointId, null, null) }
+        } else {
+            postError(
+                BackendException("LOCATION_PERMISSION_REQUIRED", 403, "Permita a localização para registrar a visita."),
+                "Para marcar chegada ou saída, permita o acesso à localização do celular.",
+            )
+        }
+    }
+
+    fun handleRecord(type: String, pointId: String?, note: String?, category: String?) {
+        val routeId = activeRoute?.id ?: return
+        if (type == "chegada_unidade" || type == "saida_unidade") {
+            val hasLocationPermission =
+                context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!hasLocationPermission) {
+                if (pointId.isNullOrBlank()) {
+                    postError(BackendException("EVENT_POINT_REQUIRED", 400, "Selecione uma unidade."), "Selecione uma unidade antes de registrar.")
+                } else {
+                    pendingVisit = PendingVisitAction(routeId, type, pointId)
+                    locationPermissionLauncher.launch(
+                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                    )
+                }
+            } else {
+                recordAction(routeId, type, pointId, note, category)
+            }
+        } else {
+            recordAction(routeId, type, pointId, note, category)
+        }
+    }
 
     LaunchedEffect(session?.userId, online) {
         if (session != null) {
@@ -202,18 +273,7 @@ fun RotaApp() {
                     noticeIsError = noticeIsError,
                     supportCode = supportCode,
                     onBack = { selectedRouteId = null },
-                    onRecord = { type, pointId, note, category ->
-                        busy = true
-                        scope.launch {
-                            try {
-                                graph.repository.recordEvent(activeRoute.id, type, pointId, note, category)
-                                postNotice(if (online) "Registro enviado; aguardando confirmação do servidor."
-                                    else "Registro guardado neste aparelho; será enviado quando houver internet.")
-                            } catch (error: Exception) {
-                                postError(error, "Não foi possível registrar esta ação. Os dados locais foram preservados.")
-                            } finally { busy = false }
-                        }
-                    },
+                    onRecord = ::handleRecord,
                     onRespondChange = { change, accept ->
                         busy = true
                         scope.launch {
@@ -446,6 +506,7 @@ private fun RouteListScreen(
                         Column(Modifier.padding(16.dp)) {
                             Text(route.code, style = MaterialTheme.typography.titleMedium)
                             Text(route.name)
+                            route.scheduledAt?.let { Text("Programada para ${formatRouteDate(it)}") }
                             Text("Status: ${route.status} · versão ${route.version}")
                             route.vehiclePlate?.let { Text("Veículo: $it") }
                             Spacer(Modifier.height(8.dp))
@@ -474,11 +535,16 @@ private fun RouteDetailScreen(
     onRespondChange: (ChangeEntity, Boolean) -> Unit,
 ) {
     var occurrence by remember(route.id) { mutableStateOf("") }
+    val recordedEvents = events.filter { it.state != "REJEITADO" }
+    val departedPointIds = recordedEvents.filter { it.type == "saida_unidade" }.mapNotNull { it.pointId }.toSet()
+    val currentPoint = points.firstOrNull { it.id !in departedPointIds }
+    val allUnitsCompleted = points.isNotEmpty() && points.all { it.id in departedPointIds }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         OutlinedButton(onClick = onBack) { Text("Voltar às rotas") }
         Spacer(Modifier.height(8.dp))
         Text(route.code, style = MaterialTheme.typography.headlineSmall)
         Text(route.name)
+        route.scheduledAt?.let { Text("Programada para ${formatRouteDate(it)}") }
         Text("Status local: ${route.status} · versão ${route.version}")
         Text(if (online) "Online" else "Offline · registros ficam neste aparelho")
         Spacer(Modifier.height(12.dp))
@@ -486,17 +552,39 @@ private fun RouteDetailScreen(
             Button(onClick = { onRecord("inicio", null, null, null) }, enabled = !busy) { Text("Iniciar rota") }
         }
         if (route.status == "em_andamento") {
-            Text("Pontos da rota", style = MaterialTheme.typography.titleMedium)
+            Text("Visitas às unidades", style = MaterialTheme.typography.titleMedium)
+            Text("Em cada unidade, use o botão para marcar a chegada e depois a saída. Cada marcação registra horário e localização.")
             points.forEach { point ->
+                val hasArrival = recordedEvents.any { it.type == "chegada_unidade" && it.pointId == point.id }
+                val hasDeparture = point.id in departedPointIds
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Column(Modifier.padding(12.dp)) {
                         Text("${point.position}. ${point.name}", style = MaterialTheme.typography.titleSmall)
                         if (point.address.isNotBlank()) Text(point.address)
-                        Button(onClick = { onRecord("marcador", point.id, null, null) }, enabled = !busy) {
-                            Text("Registrar passagem")
+                        Text(
+                            when {
+                                hasDeparture -> "Chegada e saída registradas"
+                                hasArrival -> "Chegada registrada · falta marcar a saída"
+                                else -> "Aguardando chegada"
+                            },
+                            color = if (hasDeparture) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (currentPoint?.id == point.id && !hasDeparture) {
+                            Button(
+                                onClick = { onRecord(if (hasArrival) "saida_unidade" else "chegada_unidade", point.id, null, null) },
+                                enabled = !busy,
+                            ) {
+                                Text(if (hasArrival) "Marcar saída" else "Marcar chegada")
+                            }
                         }
                     }
                 }
+            }
+            if (!allUnitsCompleted) {
+                Text(
+                    "Para finalizar a rota, registre chegada e saída em todas as unidades.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
@@ -512,7 +600,7 @@ private fun RouteDetailScreen(
                 enabled = occurrence.isNotBlank() && !busy,
             ) { Text("Registrar ocorrência") }
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = { onRecord("finalizacao", null, null, null) }, enabled = !busy) { Text("Finalizar rota") }
+            OutlinedButton(onClick = { onRecord("finalizacao", null, null, null) }, enabled = !busy && allUnitsCompleted) { Text("Finalizar rota") }
         }
         if (changes.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
@@ -534,7 +622,7 @@ private fun RouteDetailScreen(
             Spacer(Modifier.height(16.dp))
             Text("Registros deste aparelho", style = MaterialTheme.typography.titleMedium)
             events.sortedByDescending { it.occurredAt }.take(20).forEach { event ->
-                Text("${event.type} · ${event.state}${event.rejectionReason?.let { " · $it" }.orEmpty()}")
+                Text("${eventTypeLabel(event.type)} · ${eventStateLabel(event.state)}${event.rejectionReason?.let { " · ${eventRejectionLabel(it)}" }.orEmpty()}")
             }
         }
         if (notice.isNotBlank()) {
@@ -542,6 +630,41 @@ private fun RouteDetailScreen(
             FeedbackMessage(notice, noticeIsError, supportCode)
         }
     }
+}
+
+private fun eventTypeLabel(type: String): String = when (type) {
+    "inicio" -> "Início da rota"
+    "chegada_unidade" -> "Chegada à unidade"
+    "saida_unidade" -> "Saída da unidade"
+    "marcador" -> "Marcador"
+    "ocorrencia" -> "Ocorrência"
+    "finalizacao" -> "Finalização"
+    else -> "Registro"
+}
+
+private fun eventStateLabel(state: String): String = when (state) {
+    "PENDENTE" -> "Aguardando envio"
+    "ENVIADO" -> "Enviado"
+    "CONFIRMADO" -> "Confirmado"
+    "REJEITADO" -> "Rejeitado"
+    else -> state
+}
+
+private fun eventRejectionLabel(reason: String): String = when (reason) {
+    "saida_unidade_pendente" -> "marque a saída antes de registrar outra chegada"
+    "chegada_fora_de_sequencia" -> "a chegada precisa seguir a ordem das unidades"
+    "saida_sem_chegada" -> "não há chegada registrada para esta unidade"
+    "saida_unidade_divergente" -> "a saída deve ser marcada na unidade da chegada"
+    "data_antes_da_chegada" -> "o horário da saída veio antes da chegada"
+    "localizacao_obrigatoria" -> "a localização da marcação não foi recebida"
+    "localizacao_invalida" -> "a localização recebida está fora do padrão"
+    "unidades_pendentes" -> "registre a chegada e a saída de todas as unidades"
+    "rota_nao_atribuida" -> "a rota não está mais atribuída a esta conta"
+    "rota_encerrada" -> "a rota já foi encerrada"
+    "rota_nao_iniciada" -> "inicie a rota antes de registrar a visita"
+    "ponto_inexistente" -> "a unidade já foi alterada; sincronize a rota"
+    "data_futura" -> "o horário do aparelho está adiantado"
+    else -> "o servidor recusou o registro; sincronize e peça ajuda ao administrador"
 }
 
 private fun Throwable.toFriendlyMessage(fallback: String): String {
@@ -565,6 +688,14 @@ private fun Throwable.toFriendlyMessage(fallback: String): String {
             "Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente."
         backendError.statusCode == 401 || code.startsWith("AUTH_SESSION") ->
             "Sua sessão expirou. Entre novamente para continuar."
+        code == "LOCATION_PERMISSION_REQUIRED" ->
+            "Permita o acesso à localização do celular para marcar chegada e saída."
+        code == "LOCATION_PROVIDER_DISABLED" ->
+            "Ative a localização do celular e tente novamente."
+        code == "LOCATION_PROVIDER_UNAVAILABLE" || code == "LOCATION_FIX_UNAVAILABLE" || code == "LOCATION_FIX_TIMEOUT" ->
+            "Não foi possível obter a posição. Confira o GPS ou vá para um local aberto e tente novamente."
+        code == "LOCATION_FIX_STALE" || code == "LOCATION_FIX_INVALID" ->
+            "A posição recebida não está atualizada ou precisa. Tente novamente."
         backendError.statusCode == 403 ->
             "Este acesso ainda não está liberado. Peça ao administrador para conferir a matrícula e o vínculo no painel."
         backendError.statusCode >= 500 ->
@@ -574,7 +705,9 @@ private fun Throwable.toFriendlyMessage(fallback: String): String {
         code == "EVENT_NOTE_REQUIRED" ->
             "Descreva a ocorrência antes de registrar."
         code == "EVENT_POINT_REQUIRED" ->
-            "Selecione um ponto da rota antes de registrar a passagem."
+            "Selecione uma unidade antes de registrar."
+        code == "ROUTE_UNITS_NOT_COMPLETE" ->
+            "Registre chegada e saída em todas as unidades antes de finalizar a rota."
         code == "ROUTE_NOT_FOUND_LOCAL" ->
             "Esta rota não está disponível no aparelho. Sincronize as rotas e tente novamente."
         code == "ROUTE_ACTION_STATE_INVALID" ->

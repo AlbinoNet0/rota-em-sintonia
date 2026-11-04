@@ -16,5 +16,9 @@ O app apresenta primeiro uma mensagem simples, com a ação recomendada. Quando 
 | `SYNC_RESPOND_CHANGE_HTTP_<status>` | A resposta não foi confirmada. Confira a conexão e tente novamente. |
 | `CONFIG_BACKEND_NAO_CONFIGURADO` / `CONFIG_SUPABASE_URL_INVALIDA` | Peça ao administrador uma versão conectada do APK. |
 | `BACKEND_RESPONSE_INVALID_JSON` | O serviço respondeu de forma inesperada. Tente novamente e, se persistir, informe o código de diagnóstico ao administrador. |
+| `LOCATION_PERMISSION_REQUIRED` / `LOCATION_PROVIDER_DISABLED` | Permita a localização do celular e ative o GPS para registrar chegada ou saída. |
+| `LOCATION_FIX_UNAVAILABLE` / `LOCATION_FIX_TIMEOUT` / `LOCATION_FIX_STALE` | Confira o GPS; se estiver em local fechado, tente novamente em um local aberto. |
+| `ROUTE_UNITS_NOT_COMPLETE` | Registre chegada e saída em todas as unidades antes de finalizar a rota. |
+| `unidades_pendentes` / `chegada_fora_de_sequencia` / `saida_unidade_divergente` | Sincronize a rota e siga a ordem das unidades, marcando chegada e saída em cada uma. |
 
 O aplicativo não oferece redefinição por e-mail porque a matrícula é associada a um endereço interno sem caixa postal. O administrador gera ou repõe a senha provisória pela página **Acessos → Colaboradores do transporte** e deve entregá-la por um canal seguro. Nunca informe a senha ou o token ao suporte.

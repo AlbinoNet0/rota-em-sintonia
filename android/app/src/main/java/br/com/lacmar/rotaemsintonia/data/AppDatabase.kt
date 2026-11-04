@@ -10,6 +10,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "collaborators", primaryKeys = ["userId", "id"])
@@ -24,6 +26,7 @@ data class RouteEntity(
     val status: String,
     val version: Int,
     val vehiclePlate: String?,
+    val scheduledAt: String? = null,
 )
 
 @Entity(
@@ -89,7 +92,7 @@ interface CollaboratorDao {
 
 @Dao
 interface RouteDao {
-    @Query("SELECT * FROM routes WHERE userId = :userId ORDER BY code")
+    @Query("SELECT * FROM routes WHERE userId = :userId ORDER BY scheduledAt IS NULL, scheduledAt, code")
     fun observe(userId: String): Flow<List<RouteEntity>>
     @Query("SELECT * FROM routes WHERE userId = :userId AND id = :routeId LIMIT 1")
     suspend fun get(userId: String, routeId: String): RouteEntity?
@@ -103,6 +106,8 @@ interface RouteDao {
 
 @Dao
 interface PointDao {
+    @Query("SELECT * FROM route_points WHERE userId = :userId AND routeId = :routeId AND routeVersion = :version ORDER BY position")
+    suspend fun getForRoute(userId: String, routeId: String, version: Int): List<PointEntity>
     @Query("SELECT * FROM route_points WHERE userId = :userId AND routeId = :routeId AND routeVersion = :version ORDER BY position")
     fun observe(userId: String, routeId: String, version: Int): Flow<List<PointEntity>>
     @Query("DELETE FROM route_points WHERE userId = :userId")
@@ -125,6 +130,8 @@ interface ChangeDao {
 interface OutboxDao {
     @Query("SELECT * FROM event_outbox WHERE userId = :userId ORDER BY occurredAt")
     fun observeAll(userId: String): Flow<List<OutboxEventEntity>>
+    @Query("SELECT * FROM event_outbox WHERE userId = :userId AND routeId = :routeId ORDER BY occurredAt")
+    suspend fun getForRoute(userId: String, routeId: String): List<OutboxEventEntity>
     @Query("SELECT * FROM event_outbox WHERE userId = :userId AND state IN ('PENDENTE', 'ENVIADO') ORDER BY occurredAt LIMIT :limit")
     suspend fun nextBatch(userId: String, limit: Int): List<OutboxEventEntity>
     @Query("UPDATE event_outbox SET state = :state, rejectionReason = :reason WHERE userId = :userId AND id = :id")
@@ -135,7 +142,7 @@ interface OutboxDao {
 
 @Database(
     entities = [CollaboratorEntity::class, RouteEntity::class, PointEntity::class, ChangeEntity::class, OutboxEventEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -146,7 +153,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun outboxDao(): OutboxDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE `routes` ADD COLUMN `scheduledAt` TEXT")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "rota-mobile.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "rota-mobile.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }

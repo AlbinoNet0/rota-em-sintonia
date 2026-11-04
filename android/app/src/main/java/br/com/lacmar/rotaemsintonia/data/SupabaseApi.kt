@@ -100,6 +100,7 @@ class SupabaseApi {
             routes += RouteEntity(
                 session.userId, routeId, item.optString("code"), item.optString("name"),
                 item.optString("status"), version, item.optString("vehicle_plate").takeIf(String::isNotBlank),
+                item.optString("scheduled_at").takeIf { it.isNotBlank() && it != "null" },
             )
             val pointArray = item.optJSONArray("points") ?: JSONArray()
             for (j in 0 until pointArray.length()) {
