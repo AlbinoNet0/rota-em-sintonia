@@ -7,8 +7,23 @@ plugins {
     id("org.jetbrains.kotlin.kapt")
 }
 
-val supabaseUrl = System.getenv("SUPABASE_URL") ?: ""
-val supabasePublishableKey = System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""
+fun backendConfig(name: String, viteName: String): String {
+    System.getenv(name)?.takeIf { it.isNotBlank() }?.let { return it }
+    System.getenv(viteName)?.takeIf { it.isNotBlank() }?.let { return it }
+
+    val envFile = rootProject.file("../.env")
+    if (!envFile.isFile) return ""
+    return envFile.readLines().firstNotNullOfOrNull { line ->
+        val entry = line.trim().removePrefix("export ").trim()
+        if (entry.isEmpty() || entry.startsWith("#")) return@firstNotNullOfOrNull null
+        val parts = entry.split("=", limit = 2)
+        if (parts.size != 2 || parts[0].trim() != name) return@firstNotNullOfOrNull null
+        parts[1].trim().removeSurrounding("\\\"").removeSurrounding("'")
+    } ?: ""
+}
+
+val supabaseUrl = backendConfig("SUPABASE_URL", "VITE_SUPABASE_URL")
+val supabasePublishableKey = backendConfig("SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY")
 
 android {
     namespace = "br.com.lacmar.rotaemsintonia"
