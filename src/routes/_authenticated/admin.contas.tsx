@@ -1,3 +1,4 @@
+import type React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -11,7 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
-import { listAccounts, setAdministrator } from "@/lib/accounts.functions";
+import { inviteAdministrator, listAccounts, setAdministrator, updateDisplayName } from "@/lib/accounts.functions";
 import { provisionMobileAccess } from "@/lib/collaborators.functions";
 import { pageHead } from "@/lib/page-head";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,60 @@ function Accounts() {
   const update = useServerFn(setAdministrator);
   const read = useServerFn(listAccounts);
   const provision = useServerFn(provisionMobileAccess);
+  const invite = useServerFn(inviteAdministrator);
+  const rename = useServerFn(updateDisplayName);
+  const [inviteName, setInviteName] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteFeedback, setInviteFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; value: string } | null>(null);
+  const [renameFeedback, setRenameFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const submitInvite = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = inviteName.trim();
+    const email = inviteEmail.trim();
+    if (name.length < 2 || name.length > 60) {
+      setInviteFeedback({ ok: false, text: "O nome deve ter entre 2 e 60 caracteres." });
+      return;
+    }
+    if (!window.confirm("Enviar convite de administrador para " + email + "? Essa pessoa terá acesso administrativo completo.")) return;
+    setBusy(true);
+    setInviteFeedback(null);
+    try {
+      const result = await invite({ data: { displayName: name, email } });
+      setInviteFeedback({ ok: result.ok, text: result.message });
+      if (result.ok) {
+        setInviteName("");
+        setInviteEmail("");
+        await refresh();
+      }
+    } catch {
+      setInviteFeedback({ ok: false, text: "Não foi possível enviar o convite. Confira o nome e o e-mail." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveName = async () => {
+    if (!editing) return;
+    const value = editing.value.trim();
+    if (value.length < 2 || value.length > 60) {
+      setRenameFeedback({ ok: false, text: "O nome deve ter entre 2 e 60 caracteres." });
+      return;
+    }
+    setBusy(true);
+    setRenameFeedback(null);
+    try {
+      await rename({ data: { userId: editing.id, displayName: value } });
+      await refresh();
+      setEditing(null);
+      setRenameFeedback({ ok: true, text: "Nome atualizado." });
+    } catch {
+      setRenameFeedback({ ok: false, text: "Não foi possível atualizar o nome." });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const refresh = async () => {
     setData(await read());
@@ -99,8 +154,37 @@ function Accounts() {
             </p>
           </div>
 
+          <form onSubmit={submitInvite} className="rounded-lg border p-4 space-y-3" aria-busy={busy}>
+            <h3 className="text-sm font-semibold">Convidar novo administrador</h3>
+            <p className="text-sm text-muted-foreground">A pessoa recebe um e-mail e define a própria senha pelo link.</p>
+            <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+              <label className="space-y-1 text-sm font-medium">
+                Nome de exibição
+                <input className={inputCls} value={inviteName} onChange={(e) => setInviteName(e.target.value)} required minLength={2} maxLength={60} autoComplete="off" />
+              </label>
+              <label className="space-y-1 text-sm font-medium">
+                E-mail
+                <input className={inputCls} type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} required maxLength={254} autoComplete="off" />
+              </label>
+              <Button type="submit" disabled={busy || !!provisioningId}>
+                {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
+                Enviar convite
+              </Button>
+            </div>
+            {inviteFeedback && (
+              <p role={inviteFeedback.ok ? "status" : "alert"} className={inviteFeedback.ok ? "text-sm text-success" : "text-sm text-danger"}>
+                {inviteFeedback.text}
+              </p>
+            )}
+          </form>
+
           <div>
             <h3 className="mb-3 text-sm font-semibold">Administradores autorizados</h3>
+            {renameFeedback && (
+              <p role={renameFeedback.ok ? "status" : "alert"} className={renameFeedback.ok ? "mb-2 text-sm text-success" : "mb-2 text-sm text-danger"}>
+                {renameFeedback.text}
+              </p>
+            )}
             {data.administrators.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nenhuma conta administrativa autorizada.</p>
             ) : (
@@ -117,7 +201,18 @@ function Accounts() {
                     {data.administrators.map((account) => (
                       <tr key={account.id} className="border-b last:border-0">
                         <td className="py-3 pr-3">
-                          <span className="font-medium">{account.username}</span>
+                          {editing?.id === account.id ? (
+                            <span className="flex flex-wrap items-center gap-2">
+                              <input aria-label="Nome de exibição" className={inputCls + " max-w-xs"} value={editing.value} maxLength={60} onChange={(e) => setEditing({ id: account.id, value: e.target.value })} />
+                              <Button size="sm" disabled={busy} onClick={() => void saveName()}>{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}Salvar</Button>
+                              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(null)}>Cancelar</Button>
+                            </span>
+                          ) : (
+                            <span className="mr-2 inline-flex items-center gap-2">
+                              <span className="font-medium">{account.display_name ?? account.username}</span>
+                              <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setRenameFeedback(null); setEditing({ id: account.id, value: account.display_name ?? account.username }); }}>Editar nome</Button>
+                            </span>
+                          )}
                           <Pill tone="success" icon={ShieldCheck}>
                             Administrador
                           </Pill>
@@ -131,7 +226,7 @@ function Accounts() {
                             variant="outline"
                             disabled={busy || !!provisioningId || account.id === user.id}
                             onClick={() =>
-                              void changeAdministrator(account.id, account.username, false)
+                              void changeAdministrator(account.id, account.display_name ?? account.username, false)
                             }
                           >
                             Revogar acesso
@@ -165,7 +260,7 @@ function Accounts() {
                   <tbody>
                     {data.pendingAdminAccounts.map((account) => (
                       <tr key={account.id} className="border-b last:border-0">
-                        <td className="py-3 pr-3 font-medium">{account.username}</td>
+                        <td className="py-3 pr-3 font-medium">{account.display_name ?? account.username}</td>
                         <td className="pr-3">
                           {new Date(account.created_at).toLocaleDateString("pt-BR")}
                         </td>
@@ -175,7 +270,7 @@ function Accounts() {
                             variant="outline"
                             disabled={busy || !!provisioningId}
                             onClick={() =>
-                              void changeAdministrator(account.id, account.username, true)
+                              void changeAdministrator(account.id, account.display_name ?? account.username, true)
                             }
                           >
                             Autorizar administrador

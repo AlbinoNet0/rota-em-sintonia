@@ -9,6 +9,7 @@ import {
   Trash2,
   CheckCircle2,
   Ban,
+  KeyRound,
 } from "lucide-react";
 import {
   listCollaborators,
@@ -113,7 +114,7 @@ function Page() {
         return;
       }
       await reload();
-      if (result.accessProvisioned === false) toast.error(result.message);
+      if ("accessProvisioned" in result && result.accessProvisioned === false) toast.error((result as { message: string }).message);
       else toast.success(result.message);
     } catch {
       toast.error("Não foi possível alterar a situação. Tente novamente.");
@@ -157,7 +158,7 @@ function Page() {
         toast.error(result.message);
         return;
       }
-      if (result.accessProvisioned === false) toast.error(result.message);
+      if ("accessProvisioned" in result && result.accessProvisioned === false) toast.error((result as { message: string }).message);
       else toast.success(result.message);
       setForm(null);
       try {

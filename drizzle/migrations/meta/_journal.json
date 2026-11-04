@@ -43,6 +43,13 @@
       "when": 1793800417998,
       "tag": "0005_security_events_collaborator_links",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793810108133,
+      "tag": "0006_0006_profile_display_name",
+      "breakpoints": true
     }
   ]
 }
