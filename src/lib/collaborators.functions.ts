@@ -5,7 +5,6 @@ import type { Database } from "@/integrations/supabase/types";
 import { requireAdministrator } from "./account-security";
 import {
   collaboratorInputSchema,
-  INITIAL_MOBILE_PASSWORD,
   mobileAccessConflict,
   mobileAccessInputSchema,
   mobileIdentity,
@@ -14,8 +13,31 @@ import {
 type AdminContext = { supabase: SupabaseClient<Database> };
 type MobileCollaborator = { id: string; matricula: string; status: string };
 type MobileProvisionResult =
-  | { ok: true; matricula: string; message: string }
+  | { ok: true; matricula: string; message: string; temporaryPassword?: string }
   | { ok: false; matricula: string; message: string };
+
+function createTemporaryMobilePassword(): string {
+  return `Rt!${crypto.randomUUID().replace(/-/g, "")}a9`;
+}
+
+function describeAuthCreationFailure(error: { code?: string; status?: number } | null) {
+  const code =
+    typeof error?.code === "string" && /^[a-z][a-z0-9_]{0,79}$/i.test(error.code)
+      ? error.code
+      : "unknown";
+  const status = typeof error?.status === "number" ? error.status : undefined;
+
+  if (code === "weak_password")
+    return `O Auth recusou a senha temporária pela política atual (código ${code}). Nenhuma proteção de senha foi desativada.`;
+  if (code === "email_address_invalid")
+    return `O Auth rejeitou o e-mail interno gerado para esta matrícula (código ${code}). Confira a configuração de Auth.`;
+  if (code === "user_already_exists" || code === "email_exists")
+    return `Já existe uma conta para esta matrícula, mas ela não foi localizada para vinculação (código ${code}).`;
+  if (status === 401 || status === 403)
+    return `O Auth recusou a credencial administrativa do servidor (HTTP ${status}; código ${code}).`;
+
+  return `O Auth recusou a criação do acesso (código ${code}${status ? `; HTTP ${status}` : ""}). A política de senha permaneceu ativa.`;
+}
 
 async function generateNextMatricula(supabase: AdminContext["supabase"]): Promise<string | null> {
   const { data, error } = await supabase.from("collaborators").select("matricula");
@@ -78,10 +100,14 @@ async function provisionCollaboratorAccess(
   if (existingLink && existingLink.user_id !== user?.id)
     return failure("Este colaborador já possui outra conta vinculada. Nenhum vínculo foi substituído.");
 
+  let temporaryPassword: string | undefined;
+  let createdNewUser = false;
+
   if (!user) {
+    temporaryPassword = createTemporaryMobilePassword();
     const created = await supabaseAdmin.auth.admin.createUser({
       email: identity.email,
-      password: INITIAL_MOBILE_PASSWORD,
+      password: temporaryPassword,
       email_confirm: true,
       user_metadata: { username: identity.username },
     });
@@ -91,16 +117,22 @@ async function provisionCollaboratorAccess(
         status: created.error.status,
       });
     user = created.data.user;
+    createdNewUser = Boolean(user);
+
     if (!user) {
-      const retry = await findUser();
-      if (retry.failed)
-        return failure("A conta foi salva, mas não foi possível confirmar a criação do acesso móvel.");
-      user = retry.user;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, attempt * 200));
+        const retry = await findUser();
+        if (retry.failed)
+          return failure(
+            "Não foi possível confirmar o estado da conta no serviço Auth após a tentativa. " +
+              describeAuthCreationFailure(created.error),
+          );
+        user = retry.user;
+        if (user) break;
+      }
     }
-    if (!user)
-      return failure(
-        "O serviço de contas não aceitou a criação do acesso móvel. Nenhuma proteção de senha foi desativada.",
-      );
+    if (!user) return failure(describeAuthCreationFailure(created.error));
   }
 
   const [roles, userLink] = await Promise.all([
@@ -124,18 +156,19 @@ async function provisionCollaboratorAccess(
   });
   if (conflict) return failure(conflict);
 
-  // A new or not-yet-linked matrícula receives the initial password. A linked account
-  // is only reset when an administrator explicitly uses the reset action.
-  if (resetPassword || !existingLink) {
+  // New accounts already received their temporary password in createUser. Existing
+  // or unlinked accounts get a fresh one only when an administrator provisions access.
+  if ((resetPassword || !existingLink) && !createdNewUser) {
+    temporaryPassword = createTemporaryMobilePassword();
     const reset = await supabaseAdmin.auth.admin.updateUserById(user.id, {
-      password: INITIAL_MOBILE_PASSWORD,
+      password: temporaryPassword,
       email_confirm: true,
     });
     if (reset.error)
       return failure(
         reset.error.code === "weak_password"
-          ? "O Auth recusou a senha inicial configurada. O vínculo não foi criado e a política de senha permaneceu intacta."
-          : "Não foi possível definir a senha inicial. O vínculo não foi criado.",
+          ? "O Auth recusou a senha temporária pela política atual (código weak_password). Nenhuma proteção de senha foi desativada."
+          : "Não foi possível definir a senha temporária. O vínculo não foi criado.",
       );
   }
 
@@ -152,13 +185,14 @@ async function provisionCollaboratorAccess(
     ok: true,
     matricula: collaborator.matricula,
     message: "Acesso móvel pronto para a matrícula " + collaborator.matricula + ".",
+    ...(temporaryPassword ? { temporaryPassword } : {}),
   };
 }
 
 async function prepareAccessAfterSave(
   context: AdminContext,
   collaborator: MobileCollaborator,
-): Promise<{ accessProvisioned: boolean; message: string }> {
+): Promise<{ accessProvisioned: boolean; message: string; temporaryPassword?: string }> {
   try {
     const result = await provisionCollaboratorAccess(context, collaborator, false);
     return {
@@ -169,6 +203,7 @@ async function prepareAccessAfterSave(
           collaborator.matricula +
           " cadastrada, mas o acesso móvel ficou pendente: " +
           result.message,
+      ...(result.ok && result.temporaryPassword ? { temporaryPassword: result.temporaryPassword } : {}),
     };
   } catch {
     return {
