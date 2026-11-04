@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { LocateFixed, Minus, Plus, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -114,18 +114,25 @@ export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number; lng?: 
     onSelect({ lat: Number(point.lat.toFixed(7)), lng: Number(point.lng.toFixed(7)) });
   };
 
-  const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const nextZoom = Math.max(3, Math.min(18, zoom + (event.deltaY < 0 ? 1 : -1)));
-    if (nextZoom === zoom) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const offsetX = event.clientX - rect.left - size.width / 2;
-    const offsetY = event.clientY - rect.top - size.height / 2;
-    const pointAtCursor = fromWorld({ x: centerWorld.x + offsetX, y: centerWorld.y + offsetY }, zoom);
-    const pointAtNewZoom = toWorld(pointAtCursor, nextZoom);
-    setCenter(fromWorld({ x: pointAtNewZoom.x - offsetX, y: pointAtNewZoom.y - offsetY }, nextZoom));
-    setZoom(nextZoom);
-  };
+  useEffect(() => {
+    const node = viewportRef.current;
+    if (!node) return;
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const nextZoom = Math.max(3, Math.min(18, zoom + (event.deltaY < 0 ? 1 : -1)));
+      if (nextZoom === zoom) return;
+      const rect = node.getBoundingClientRect();
+      const offsetX = event.clientX - rect.left - size.width / 2;
+      const offsetY = event.clientY - rect.top - size.height / 2;
+      const pointAtCursor = fromWorld({ x: centerWorld.x + offsetX, y: centerWorld.y + offsetY }, zoom);
+      const pointAtNewZoom = toWorld(pointAtCursor, nextZoom);
+      setCenter(fromWorld({ x: pointAtNewZoom.x - offsetX, y: pointAtNewZoom.y - offsetY }, nextZoom));
+      setZoom(nextZoom);
+    };
+    node.addEventListener("wheel", handleWheel, { passive: false });
+    return () => node.removeEventListener("wheel", handleWheel);
+  }, [centerWorld.x, centerWorld.y, size.height, size.width, zoom]);
 
   const panBy = (dx: number, dy: number) => {
     setCenter(fromWorld({ x: centerWorld.x + dx, y: centerWorld.y + dy }, zoom));
@@ -145,7 +152,7 @@ export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number; lng?: 
       </div>
       <div
         ref={viewportRef}
-        className="relative h-72 w-full cursor-crosshair select-none touch-none"
+        className="relative h-72 w-full cursor-crosshair select-none touch-none overscroll-contain"
         aria-label="Mapa interativo: arraste para mover, use mais e menos para aproximar, clique para marcar o ponto"
         role="group"
         tabIndex={0}
@@ -154,7 +161,6 @@ export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number; lng?: 
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onClick={handleClick}
-        onWheel={handleWheel}
         onKeyDown={(event) => {
           const step = TILE_SIZE * 0.3;
           if (event.key === "ArrowLeft") panBy(-step, 0);
