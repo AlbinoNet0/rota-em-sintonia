@@ -36,6 +36,13 @@
       "when": 1793625174469,
       "tag": "0004_admin_operational_rpcs",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793800417998,
+      "tag": "0005_security_events_collaborator_links",
+      "breakpoints": true
     }
   ]
 }

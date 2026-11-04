@@ -9,15 +9,11 @@ import {
   Trash2,
   CheckCircle2,
   Ban,
-  KeyRound,
-  LoaderCircle,
-  Copy,
 } from "lucide-react";
 import {
   listCollaborators,
   saveCollaborator,
   removeCollaborator,
-  provisionMobileAccess,
 } from "@/lib/collaborators.functions";
 import { toast } from "sonner";
 import { formatPhone, isValidPhone } from "@/lib/registration-rules";
@@ -64,11 +60,9 @@ function Page() {
     setCollaborators(operations.collaborators);
   }, [operations.collaborators]);
   const [busy, setBusy] = useState(false);
-  const [provisioningId, setProvisioningId] = useState<string | null>(null);
   const read = useServerFn(listCollaborators);
   const persist = useServerFn(saveCollaborator);
   const remove = useServerFn(removeCollaborator);
-  const provision = useServerFn(provisionMobileAccess);
   const reload = async () => {
     const rows = await read();
     setCollaborators(rows);
@@ -132,10 +126,6 @@ function Page() {
   const [form, setForm] = useState<Form | null>(null);
   const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
   const [confirmDel, setConfirmDel] = useState<Collaborator | null>(null);
-  const [accessCredentials, setAccessCredentials] = useState<{
-    matricula: string;
-    temporaryPassword: string;
-  } | null>(null);
 
   const list = collaborators.filter(
     (c) =>
@@ -167,12 +157,6 @@ function Page() {
         toast.error(result.message);
         return;
       }
-      if ("temporaryPassword" in result && result.temporaryPassword && result.matricula) {
-        setAccessCredentials({
-          matricula: result.matricula,
-          temporaryPassword: result.temporaryPassword,
-        });
-      }
       if (result.accessProvisioned === false) toast.error(result.message);
       else toast.success(result.message);
       setForm(null);
@@ -201,7 +185,7 @@ function Page() {
         }
         actions={
           <Button
-            disabled={busy || !!provisioningId}
+            disabled={busy}
             onClick={() => {
               setErrors({});
               setForm({ name: "", matricula: "", phone: "", status: "ativo" });
@@ -214,7 +198,7 @@ function Page() {
       />
 
       <p className="mb-4 text-sm text-muted-foreground">
-        A matrícula é gerada automaticamente no formato OP-WXYZ (W de 1 a 9), por exemplo OP-1057. Apenas colaboradores ativos com vínculo pronto recebem acesso ao APK. O app lista somente as rotas atribuídas ao colaborador e sincroniza os eventos pelo banco compartilhado. No APK, use a matrícula completa com hífen e a senha temporária exibida ao criar ou repor o acesso.
+        A matrícula é gerada automaticamente no padrão OP-WXYZ (W de 1 a 9). Gere ou reponha o acesso do APK na página Acessos. O aplicativo lista somente as rotas atribuídas ao colaborador e sincroniza os eventos pelo banco compartilhado.
       </p>
 
       <div className="card-surface p-4">
@@ -308,53 +292,7 @@ function Page() {
                     <td className="py-3 text-right">
                       <div className="flex justify-end gap-1">
                         <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={c.status !== "ativo" || busy || !!provisioningId}
-                          onClick={async () => {
-                            if (
-                              !window.confirm(
-                                `Criar ou repor o acesso de ${c.name}? Uma nova senha temporária será gerada e exibida uma única vez.`,
-                              )
-                            )
-                              return;
-                            setProvisioningId(c.id);
-                            try {
-                              const result = await provision({ data: { collaboratorId: c.id } });
-                              if (result.ok) {
-                                if (result.temporaryPassword) {
-                                  setAccessCredentials({
-                                    matricula: result.matricula,
-                                    temporaryPassword: result.temporaryPassword,
-                                  });
-                                }
-                                toast.success(result.message);
-                                try {
-                                  await reload();
-                                } catch {
-                                  setMobileAccessLoaded(true);
-                                  setMobileAccessLoadFailed(true);
-                                  toast.error("Acesso criado, mas o painel não conseguiu atualizar a situação agora.");
-                                }
-                              } else toast.error(result.message);
-                            } catch {
-                              toast.error(
-                                "Não foi possível preparar o acesso móvel. Confirme sua permissão e tente novamente.",
-                              );
-                            } finally {
-                              setProvisioningId(null);
-                            }
-                          }}
-                        >
-                          {provisioningId === c.id ? (
-                            <LoaderCircle className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <KeyRound className="h-4 w-4" />
-                          )}
-                          Criar/Repor acesso móvel
-                        </Button>
-                        <Button
-                          disabled={busy || !!provisioningId}
+                          disabled={busy}
                           size="sm"
                           variant="ghost"
                           onClick={() => {
@@ -372,7 +310,7 @@ function Page() {
                           <Pencil className="h-4 w-4" />
                         </Button>
                         <Button
-                          disabled={busy || !!provisioningId}
+                          disabled={busy}
                           size="sm"
                           variant="ghost"
                           onClick={() => toggleCollaborator(c.id)}
@@ -383,7 +321,7 @@ function Page() {
                           <Power className="h-4 w-4" />
                         </Button>
                         <Button
-                          disabled={busy || !!provisioningId}
+                          disabled={busy}
                           size="sm"
                           variant="ghost"
                           onClick={() =>
@@ -405,56 +343,6 @@ function Page() {
           </div>
         )}
       </div>
-
-      <Dialog open={!!accessCredentials} onOpenChange={(open) => !open && setAccessCredentials(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Acesso móvel pronto</DialogTitle>
-            <DialogDescription>
-              Copie estes dados e entregue ao colaborador. A senha aparece só agora; se ela for perdida, use Criar/Repor acesso móvel para gerar outra.
-            </DialogDescription>
-          </DialogHeader>
-          {accessCredentials && (
-            <div className="space-y-4">
-              <p className="text-sm">
-                Matrícula: <strong>{accessCredentials.matricula}</strong>
-              </p>
-              <div className="space-y-2">
-                <label htmlFor="mobile-temporary-password" className="text-sm font-medium">
-                  Senha temporária
-                </label>
-                <input
-                  id="mobile-temporary-password"
-                  aria-label="Senha temporária do acesso móvel"
-                  className={inputCls + " font-mono"}
-                  value={accessCredentials.temporaryPassword}
-                  readOnly
-                  onFocus={(event) => event.currentTarget.select()}
-                />
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={!accessCredentials}
-              onClick={async () => {
-                if (!accessCredentials) return;
-                try {
-                  await navigator.clipboard.writeText(accessCredentials.temporaryPassword);
-                  toast.success("Senha temporária copiada.");
-                } catch {
-                  toast.error("Não foi possível copiar; selecione a senha e copie manualmente.");
-                }
-              }}
-            >
-              <Copy className="h-4 w-4" />
-              Copiar senha
-            </Button>
-            <Button onClick={() => setAccessCredentials(null)}>Fechar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={!!form} onOpenChange={(o) => !o && setForm(null)}>
         <DialogContent>

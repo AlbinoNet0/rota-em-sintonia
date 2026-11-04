@@ -177,10 +177,18 @@ async function provisionCollaboratorAccess(
     _user_id: user.id,
     _collaborator_id: collaborator.id,
   });
-  if (linked.error)
+  if (linked.error) {
+    const code =
+      typeof linked.error.code === "string" && /^[0-9A-Z]{5}$/.test(linked.error.code)
+        ? linked.error.code
+        : "unknown";
+    console.error("Mobile collaborator link rejected", { code });
     return failure(
-      "Vínculo não realizado: confira se o colaborador continua ativo e se não há outra conta vinculada. Nenhum vínculo foi substituído.",
+      "O banco recusou o vínculo do acesso móvel (código " +
+        code +
+        "). Confira a matrícula e tente novamente; nenhum vínculo foi substituído.",
     );
+  }
 
   return {
     ok: true,
@@ -188,33 +196,6 @@ async function provisionCollaboratorAccess(
     message: "Acesso móvel pronto para a matrícula " + collaborator.matricula + ".",
     ...(temporaryPassword ? { temporaryPassword } : {}),
   };
-}
-
-async function prepareAccessAfterSave(
-  context: AdminContext,
-  collaborator: MobileCollaborator,
-): Promise<{ accessProvisioned: boolean; message: string; temporaryPassword?: string }> {
-  try {
-    const result = await provisionCollaboratorAccess(context, collaborator, false);
-    return {
-      accessProvisioned: result.ok,
-      message: result.ok
-        ? "Matrícula " + collaborator.matricula + " cadastrada; acesso móvel ativo."
-        : "Matrícula " +
-          collaborator.matricula +
-          " cadastrada, mas o acesso móvel ficou pendente: " +
-          result.message,
-      ...(result.ok && result.temporaryPassword ? { temporaryPassword: result.temporaryPassword } : {}),
-    };
-  } catch {
-    return {
-      accessProvisioned: false,
-      message:
-        "Matrícula " +
-        collaborator.matricula +
-        " cadastrada, mas o acesso móvel ficou pendente. Use Criar/Repor acesso móvel para tentar novamente.",
-    };
-  }
 }
 
 export const listCollaborators = createServerFn({ method: "GET" })
@@ -247,21 +228,14 @@ export const saveCollaborator = createServerFn({ method: "POST" })
     setResponseHeader("Cache-Control", "no-store");
 
     if (data.id) {
-      const [current, link] = await Promise.all([
-        context.supabase
-          .from("collaborators")
-          .select("id,matricula,status")
-          .eq("id", data.id)
-          .single(),
-        context.supabase
-          .from("collaborator_accounts")
-          .select("user_id")
-          .eq("collaborator_id", data.id)
-          .maybeSingle(),
-      ]);
-      if (current.error || link.error || !current.data)
+      const { data: current, error: currentError } = await context.supabase
+        .from("collaborators")
+        .select("id,matricula")
+        .eq("id", data.id)
+        .single();
+      if (currentError || !current)
         return { ok: false as const, message: "Não foi possível consultar este cadastro." };
-      if (data.matricula && current.data.matricula !== data.matricula)
+      if (data.matricula && current.matricula !== data.matricula)
         return {
           ok: false as const,
           message: "A matrícula é gerada no cadastro e não pode ser alterada.",
@@ -271,7 +245,7 @@ export const saveCollaborator = createServerFn({ method: "POST" })
         .from("collaborators")
         .update({
           name: data.name,
-          matricula: current.data.matricula,
+          matricula: current.matricula,
           phone: data.phone,
           status: data.status,
           updated_at: new Date().toISOString(),
@@ -282,22 +256,12 @@ export const saveCollaborator = createServerFn({ method: "POST" })
       if (result.error)
         return { ok: false as const, message: "Não foi possível atualizar o colaborador." };
 
-      const shouldProvision =
-        data.status === "ativo" && (current.data.status !== "ativo" || !link.data);
-      if (!shouldProvision)
-        return {
-          ok: true as const,
-          matricula: current.data.matricula,
-          accessProvisioned: null,
-          message: "Cadastro atualizado.",
-        };
-
-      const access = await prepareAccessAfterSave(context, {
-        id: current.data.id,
-        matricula: current.data.matricula,
-        status: data.status,
-      });
-      return { ok: true as const, matricula: current.data.matricula, ...access };
+      return {
+        ok: true as const,
+        matricula: current.matricula,
+        accessProvisioned: null,
+        message: "Cadastro atualizado. Gere ou reponha o acesso móvel na página Acessos.",
+      };
     }
 
     const id = "c" + crypto.randomUUID();
@@ -345,20 +309,15 @@ export const saveCollaborator = createServerFn({ method: "POST" })
         message: "Não foi possível reservar uma matrícula única. Tente salvar novamente.",
       };
 
-    if (data.status !== "ativo")
-      return {
-        ok: true as const,
-        matricula: saved.matricula,
-        accessProvisioned: null,
-        message: "Colaborador cadastrado com matrícula " + saved.matricula + ".",
-      };
-
-    const access = await prepareAccessAfterSave(context, {
-      id: saved.id,
+    return {
+      ok: true as const,
       matricula: saved.matricula,
-      status: data.status,
-    });
-    return { ok: true as const, matricula: saved.matricula, ...access };
+      accessProvisioned: null,
+      message:
+        "Colaborador cadastrado com matrícula " +
+        saved.matricula +
+        ". Gere o acesso móvel na página Acessos.",
+    };
   });
 
 export const removeCollaborator = createServerFn({ method: "POST" })
