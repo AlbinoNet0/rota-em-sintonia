@@ -1,8 +1,6 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Users, Truck, Route as RouteIcon, BarChart3, Smartphone, RotateCcw, Menu, X } from "lucide-react";
+import { LayoutDashboard, Users, Truck, Route as RouteIcon, BarChart3, Smartphone, Menu, X } from "lucide-react";
 import { useState } from "react";
-import { useStore } from "@/lib/store";
-import { toast } from "sonner";
 import { readAccountAccess } from "@/lib/accounts.functions";
 import { permitsAdministration } from "@/lib/account-schema";
 import { redirect } from "@tanstack/react-router";
@@ -41,7 +39,6 @@ function AdminLayout() {
   useOperationsRealtime();
   const { accountAccess } = Route.useRouteContext();
   const path = useRouterState({ select: (r) => r.location.pathname });
-  const { reset } = useStore();
   const [open, setOpen] = useState(false);
   const isActive = (to: string, exact?: boolean) => (exact ? path === to || path === to + "/" : path.startsWith(to));
 
@@ -67,7 +64,6 @@ function AdminLayout() {
       <div className="mt-auto space-y-1 border-t border-sidebar-border pt-4">
         <CloudAccountLink />
         <Link to="/mobile" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-sidebar-accent"><Smartphone className="h-4 w-4" aria-hidden />Abrir app do colaborador</Link>
-        <button onClick={() => { reset(); toast.success("Dados iniciais restaurados"); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-sidebar-accent"><RotateCcw className="h-4 w-4" aria-hidden />Restaurar dados iniciais</button>
       </div>
     </nav>
   );

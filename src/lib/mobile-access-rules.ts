@@ -12,6 +12,12 @@ export const collaboratorIdSchema = z
   .max(80)
   .regex(/^[a-zA-Z0-9_-]+$/);
 export const mobileAccessInputSchema = z.object({ collaboratorId: collaboratorIdSchema }).strict();
+export const mobilePasswordInputSchema = z
+  .object({
+    collaboratorId: collaboratorIdSchema,
+    password: z.string().min(8, "Use ao menos 8 caracteres.").max(128, "Use no máximo 128 caracteres."),
+  })
+  .strict();
 export const collaboratorInputSchema = z
   .object({
     id: collaboratorIdSchema.optional(),

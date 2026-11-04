@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { inviteAdministrator, listAccounts, setAdministrator, updateDisplayName } from "@/lib/accounts.functions";
-import { provisionMobileAccess } from "@/lib/collaborators.functions";
+import { provisionMobileAccess, setMobileAccessPassword } from "@/lib/collaborators.functions";
 import { pageHead } from "@/lib/page-head";
 import { Button } from "@/components/ui/button";
 import { PageHeader, inputCls } from "@/components/admin-ui";
@@ -55,9 +55,20 @@ function Accounts() {
     matricula: string;
     temporaryPassword: string;
   } | null>(null);
+  const [passwordTarget, setPasswordTarget] = useState<{
+    id: string;
+    name: string;
+    matricula: string;
+    accessReady: boolean;
+  } | null>(null);
+  const [newMobilePassword, setNewMobilePassword] = useState("");
+  const [confirmMobilePassword, setConfirmMobilePassword] = useState("");
+  const [mobilePasswordError, setMobilePasswordError] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
   const update = useServerFn(setAdministrator);
   const read = useServerFn(listAccounts);
   const provision = useServerFn(provisionMobileAccess);
+  const setMobilePassword = useServerFn(setMobileAccessPassword);
   const router = useRouter();
   const [listWarning, setListWarning] = useState("");
   const invite = useServerFn(inviteAdministrator);
@@ -120,6 +131,47 @@ function Accounts() {
 
   const refresh = async () => {
     setData(await read());
+  };
+
+  const closeMobilePasswordDialog = () => {
+    if (passwordBusy) return;
+    setPasswordTarget(null);
+    setNewMobilePassword("");
+    setConfirmMobilePassword("");
+    setMobilePasswordError("");
+  };
+
+  const submitMobilePassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!passwordTarget) return;
+    if (newMobilePassword.length < 8 || newMobilePassword.length > 128) {
+      setMobilePasswordError("Use uma senha com 8 a 128 caracteres.");
+      return;
+    }
+    if (newMobilePassword !== confirmMobilePassword) {
+      setMobilePasswordError("As senhas não correspondem.");
+      return;
+    }
+
+    setPasswordBusy(true);
+    setMobilePasswordError("");
+    try {
+      const result = await setMobilePassword({
+        data: { collaboratorId: passwordTarget.id, password: newMobilePassword },
+      });
+      if (!result.ok) {
+        setMobilePasswordError(result.message);
+        return;
+      }
+      toast.success(result.message);
+      setPasswordTarget(null);
+      setNewMobilePassword("");
+      setConfirmMobilePassword("");
+    } catch {
+      setMobilePasswordError("Não foi possível confirmar a alteração. Verifique a conexão e tente novamente.");
+    } finally {
+      setPasswordBusy(false);
+    }
   };
 
   const changeAdministrator = async (
@@ -311,7 +363,7 @@ function Accounts() {
           <div>
             <h2 className="text-lg font-bold">Acessos dos colaboradores do transporte</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Gere ou reponha aqui as credenciais do APK. O login é feito com a matrícula completa e a senha temporária.
+              Gere uma senha temporária ou defina uma senha própria para o APK. O login usa a matrícula completa; a senha personalizada é definida somente por um administrador.
             </p>
           </div>
 
@@ -321,7 +373,7 @@ function Accounts() {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-sm">
+              <table className="w-full min-w-[920px] text-left text-sm">
                 <thead className="text-muted-foreground">
                   <tr className="border-b">
                     <th className="py-2 pr-3 font-semibold">Colaborador</th>
@@ -353,6 +405,7 @@ function Accounts() {
                         )}
                       </td>
                       <td className="py-3 text-right">
+                        <div className="flex flex-wrap justify-end gap-2">
                         <Button
                           size="sm"
                           variant="outline"
@@ -409,6 +462,26 @@ function Accounts() {
                           )}
                           {collaborator.mobileAccessReady ? "Repor acesso" : "Gerar acesso"}
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy || !!provisioningId || passwordBusy || collaborator.status !== "ativo"}
+                          onClick={() => {
+                            setPasswordTarget({
+                              id: collaborator.id,
+                              name: collaborator.name,
+                              matricula: collaborator.matricula,
+                              accessReady: collaborator.mobileAccessReady,
+                            });
+                            setNewMobilePassword("");
+                            setConfirmMobilePassword("");
+                            setMobilePasswordError("");
+                          }}
+                        >
+                          <KeyRound className="h-4 w-4" />
+                          {collaborator.mobileAccessReady ? "Definir senha" : "Criar com senha"}
+                        </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -418,6 +491,79 @@ function Accounts() {
           )}
         </section>
       </div>
+
+      <Dialog
+        open={!!passwordTarget}
+        onOpenChange={(open) => !open && closeMobilePasswordDialog()}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Definir senha do acesso móvel</DialogTitle>
+            <DialogDescription>
+              {passwordTarget
+                ? passwordTarget.accessReady
+                  ? `${passwordTarget.name} · matrícula ${passwordTarget.matricula}. A senha nova substituirá a atual.`
+                  : `${passwordTarget.name} · matrícula ${passwordTarget.matricula}. O acesso será criado com esta senha.`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={submitMobilePassword}>
+            <div className="space-y-1.5">
+              <label htmlFor="mobile-custom-password" className="text-sm font-semibold">
+                Nova senha
+              </label>
+              <input
+                id="mobile-custom-password"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={128}
+                required
+                className={inputCls}
+                value={newMobilePassword}
+                onChange={(event) => setNewMobilePassword(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Use 8 a 128 caracteres. A política configurada no serviço de autenticação continua ativa.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="mobile-custom-password-confirm" className="text-sm font-semibold">
+                Confirmar nova senha
+              </label>
+              <input
+                id="mobile-custom-password-confirm"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={128}
+                required
+                className={inputCls}
+                value={confirmMobilePassword}
+                onChange={(event) => setConfirmMobilePassword(event.target.value)}
+              />
+            </div>
+            {mobilePasswordError && (
+              <p role="alert" className="text-sm text-danger">
+                {mobilePasswordError}
+              </p>
+            )}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={passwordBusy}
+                onClick={closeMobilePasswordDialog}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={passwordBusy || !passwordTarget}>
+                {passwordBusy ? "Salvando…" : "Salvar senha"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!credentials} onOpenChange={(open) => !open && setCredentials(null)}>
         <DialogContent>
