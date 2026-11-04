@@ -56,7 +56,7 @@ O APK debug serve para testes por instalação direta. Distribuição pública e
 - O Android pede permissão de localização no momento da primeira marcação. Cada chegada e saída grava coordenadas, precisão e horário no outbox local; o servidor valida a ordem e só confirma os eventos com posição recebida.
 - A rota só pode ser finalizada depois que todas as unidades tiverem chegada e saída. O painel mostra os dois eventos separados, com horário, coordenadas e atalho para o mapa.
 
-O painel e o APK compartilham as mesmas rotas e eventos no Supabase. A chave `service_role` nunca deve ser incluída no aplicativo. O código Android segue na PR de rascunho; o APK debug é gerado pelo workflow de CI para instalação direta.
+O painel e o APK compartilham as mesmas rotas e eventos no Supabase. A chave `service_role` nunca deve ser incluída no aplicativo. O código Android está integrado à branch `main`; cada atualização Android na `main` gera um APK debug como artifact do GitHub Actions para instalação direta.
 
 
 ## Configuração do APK
