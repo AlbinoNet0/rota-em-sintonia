@@ -9,10 +9,10 @@ export const readAccountAccess = createServerFn({ method: "GET" }).middleware([r
   const [role, factor, profile] = await Promise.all([
     context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
     context.supabase.rpc("account_mfa_satisfied"),
-    context.supabase.from("profiles").select("username").eq("id", context.userId).maybeSingle(),
+    context.supabase.from("profiles").select("username, display_name").eq("id", context.userId).maybeSingle(),
   ]);
   if (role.error || factor.error || profile.error) throw new Error("INTERNAL: Não foi possível verificar o acesso.");
-  return { isAdmin: role.data === true, mfaRequired: factor.data !== true, username: profile.data?.username ?? "Minha conta" };
+  return { isAdmin: role.data === true, mfaRequired: factor.data !== true, username: profile.data?.display_name ?? profile.data?.username ?? "Minha conta" };
 });
 export const listAccounts = createServerFn({ method: "GET" })
   .middleware([requireAdministrator])
