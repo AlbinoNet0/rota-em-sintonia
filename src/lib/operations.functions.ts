@@ -9,12 +9,18 @@ const pointSchema = z.object({
   id,
   name: z.string().trim().min(1).max(120),
   address: z.string().trim().min(1).max(200),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+});
+const routePointSchema = pointSchema.extend({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
 });
 export const routeInputSchema = z.object({
   id: id.optional(),
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9-]{1,29}$/, "Código inválido"),
   name: z.string().trim().min(2).max(120),
-  points: z.array(pointSchema).min(1).max(100),
+  points: z.array(routePointSchema).min(1).max(100),
   expectedVersion: z.number().int().positive().optional(),
 });
 export const routeScheduleInputSchema = z.object({
@@ -53,9 +59,9 @@ export const loadOperations = createServerFn({ method: "GET" })
     if (materialized.error) throw new Error("INTERNAL: Não foi possível preparar as próximas execuções periódicas.");
     const [c, v, r, p, e, ch, schedules] = await Promise.all([
       s.from("collaborators").select("id,name,matricula,phone,status").order("name"),
-      s.from("vehicles").select("id,plate,model,capacity,status").order("plate"),
-      s.from("routes").select("id,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at").order("code"),
-      s.from("route_points").select("id,route_id,route_version,position,name,address"),
+      s.from("vehicles").select("id,plate,model,capacity,status,archived_at").order("plate"),
+      s.from("routes").select("id,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at").order("code"),
+      s.from("route_points").select("id,route_id,route_version,position,name,address,lat,lng"),
       s.from("route_events").select("id,route_id,collaborator_id,event_type,point_id,note,category,lat,lng,accuracy,occurred_at,received_at").order("occurred_at"),
       s.from("route_changes").select("id,route_id,description,new_points,status,expires_at,created_at,responded_at").order("created_at"),
       s.from("route_schedules").select("id,route_id,weekdays,starts_on,ends_on,scheduled_time,time_zone,active"),
@@ -117,6 +123,31 @@ export const assignRoute = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+
+export const setRouteArchived = createServerFn({ method: "POST" })
+  .middleware([requireAdministrator])
+  .inputValidator((input: unknown) => z.object({ routeId: id, archived: z.boolean() }).parse(input))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("admin_set_route_archived", {
+      _route_id: data.routeId,
+      _archived: data.archived,
+    });
+    if (error) return { ok: false as const, message: operationErrorMessage(error.message) };
+    return { ok: true as const };
+  });
+
+export const setVehicleArchived = createServerFn({ method: "POST" })
+  .middleware([requireAdministrator])
+  .inputValidator((input: unknown) => z.object({ vehicleId: id, archived: z.boolean() }).parse(input))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("admin_set_vehicle_archived", {
+      _vehicle_id: data.vehicleId,
+      _archived: data.archived,
+    });
+    if (error) return { ok: false as const, message: operationErrorMessage(error.message) };
+    return { ok: true as const };
+  });
+
 export const saveVehicle = createServerFn({ method: "POST" })
   .middleware([requireAdministrator])
   .inputValidator((input: unknown) => vehicleInputSchema.parse(input))
@@ -136,8 +167,9 @@ export const createRouteChange = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => changeInputSchema.parse(input))
   .handler(async ({ context, data }) => {
     const s = context.supabase;
-    const { data: route, error } = await s.from("routes").select("id,status,version").eq("id", data.routeId).single();
+    const { data: route, error } = await s.from("routes").select("id,status,version,archived_at").eq("id", data.routeId).single();
     if (error || !route) return { ok: false as const, message: "Rota não encontrada." };
+    if (route.archived_at) return { ok: false as const, message: "Esta rota está arquivada. Restaure-a antes de solicitar alterações." };
     if (route.status !== "em_andamento") return { ok: false as const, message: "Somente rotas em andamento recebem solicitações de alteração." };
     const open = await s.from("route_changes").select("id").eq("route_id", route.id).in("status", ["pendente", "recebida"]);
     if (open.error) return { ok: false as const, message: "Não foi possível verificar solicitações abertas." };
@@ -146,7 +178,7 @@ export const createRouteChange = createServerFn({ method: "POST" })
       route_id: route.id,
       base_version: route.version,
       description: data.description,
-      new_points: data.points,
+      new_points: data.points.map(({ id, name, address }) => ({ id, name, address })),
       expires_at: data.expiresInSeconds ? new Date(Date.now() + data.expiresInSeconds * 1000).toISOString() : null,
       created_by: context.userId,
     });

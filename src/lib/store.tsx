@@ -7,12 +7,12 @@ import { canAssignRoute, canEditRoute, canFinalize, canRecordEvent, canRespondCh
 export type CollabStatus = "ativo" | "inativo";
 export interface Collaborator { id: string; name: string; matricula: string; phone: string; status: CollabStatus; hasHistory: boolean }
 export type VehicleStatus = "disponivel" | "em_uso" | "manutencao" | "inativo";
-export interface Vehicle { id: string; plate: string; model: string; capacity: string; status: VehicleStatus }
-export interface Point { id: string; name: string; address: string }
+export interface Vehicle { id: string; plate: string; model: string; capacity: string; status: VehicleStatus; archivedAt?: string | undefined }
+export interface Point { id: string; name: string; address: string; lat?: number | undefined; lng?: number | undefined }
 export type RouteStatus = "rascunho" | "disponivel" | "atribuida" | "em_andamento" | "finalizada" | "incompleta";
 export interface Route {
   id: string; code: string; name: string; points: Point[]; status: RouteStatus;
-  collaboratorId?: string | undefined; vehicleId?: string | undefined; startedAt?: string | undefined; finishedAt?: string | undefined; version: number;
+  collaboratorId?: string | undefined; vehicleId?: string | undefined; startedAt?: string | undefined; finishedAt?: string | undefined; version: number; archivedAt?: string | undefined;
   scheduledFor?: string | undefined; scheduledAt?: string | undefined; recurrence?: RouteRecurrence | undefined;
 }
 export interface RouteRecurrence {

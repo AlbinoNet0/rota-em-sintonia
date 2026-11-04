@@ -57,6 +57,13 @@
       "when": 1793814302169,
       "tag": "0007_periodic_routes_and_gps_visits",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793819659932,
+      "tag": "0008_admin_archival_and_point_geofence",
+      "breakpoints": true
     }
   ]
 }

@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Plus, Search, Pencil } from "lucide-react";
+import { Plus, Search, Pencil, Archive, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
 import { formatPlate, isValidPlate, normalizePlate } from "@/lib/registration-rules";
 import { useServerFn } from "@tanstack/react-start";
 import { type VehicleStatus } from "@/lib/store";
 import { useOperations } from "@/lib/use-operations";
-import { saveVehicle } from "@/lib/operations.functions";
+import { saveVehicle, setVehicleArchived } from "@/lib/operations.functions";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
 import { VehiclePill, EmptyState, vehicleLabel } from "@/components/status";
 import { Button } from "@/components/ui/button";
@@ -31,11 +31,26 @@ type Form = { id?: string; plate: string; model: string; capacity: string; statu
 function Page() {
   const { data: state, loading, refresh } = useOperations();
   const saveCall = useServerFn(saveVehicle);
+  const archiveCall = useServerFn(setVehicleArchived);
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState("");
+  const [archiveView, setArchiveView] = useState<"active" | "archived">("active");
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [pageError, setPageError] = useState("");
   const [form, setForm] = useState<Form | null>(null);
   const [errors, setErrors] = useState<{ plate?: string; model?: string }>({});
-  const list = state.vehicles.filter((v) => (v.plate + v.model).toLowerCase().includes(q.toLowerCase()));
+  const list = state.vehicles.filter((v) => (!!v.archivedAt) === (archiveView === "archived") && (v.plate + v.model).toLowerCase().includes(q.toLowerCase()));
+  const toggleArchive = async (vehicleId: string, archived: boolean) => {
+    setArchiveBusy(true);
+    setPageError("");
+    try {
+      const result = await archiveCall({ data: { vehicleId, archived: !archived } });
+      if (!result.ok) { setPageError(result.message); return; }
+      await refresh();
+      if (archived) setArchiveView("active");
+      toast.success(archived ? "Veículo restaurado" : "Veículo arquivado");
+    } catch { setPageError("Não foi possível alterar o arquivamento do veículo. Tente novamente."); } finally { setArchiveBusy(false); }
+  };
 
   const save = async () => {
     if (!form) return;
@@ -58,13 +73,19 @@ function Page() {
   return (
     <>
       <PageHeader title="Veículos" subtitle={<span className="flex items-center gap-2">Frota usada nas operações</span>}
-        actions={<Button onClick={() => { setErrors({}); setForm({ plate: "", model: "", capacity: "", status: "disponivel" }); }}><Plus className="h-4 w-4" />Novo veículo</Button>} />
+        actions={<Button onClick={() => { setArchiveView("active"); setErrors({}); setForm({ plate: "", model: "", capacity: "", status: "disponivel" }); }}><Plus className="h-4 w-4" />Novo veículo</Button>} />
+      <div role="group" aria-label="Área dos veículos" className="mb-4 flex flex-wrap gap-2">
+        <Button type="button" variant={archiveView === "active" ? "secondary" : "outline"} aria-pressed={archiveView === "active"} onClick={() => setArchiveView("active")}>Ativos ({state.vehicles.filter((v) => !v.archivedAt).length})</Button>
+        <Button type="button" variant={archiveView === "archived" ? "secondary" : "outline"} aria-pressed={archiveView === "archived"} onClick={() => setArchiveView("archived")}>Arquivados ({state.vehicles.filter((v) => !!v.archivedAt).length})</Button>
+      </div>
+      <p className="mb-4 text-sm text-muted-foreground">Arquivar oculta o veículo das atribuições novas, sem apagar seus registros; você pode restaurá-lo depois.</p>
+      {pageError && <p role="alert" className="mb-4 text-sm text-danger">{pageError}</p>}
       <div className="relative mb-4 max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <label htmlFor="bv" className="sr-only">Buscar veículo</label>
         <input id="bv" className={inputCls + " pl-9"} placeholder="Buscar por placa ou modelo" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      {loading ? <p className="text-sm text-muted-foreground">Carregando veículos…</p> : list.length === 0 ? <EmptyState title="Nenhum veículo encontrado" /> : (
+      {loading ? <p className="text-sm text-muted-foreground">Carregando veículos…</p> : list.length === 0 ? <EmptyState title={archiveView === "archived" ? "Nenhum veículo arquivado" : "Nenhum veículo ativo encontrado"} /> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {list.map((v) => {
             const linked = state.routes.filter((r) => r.vehicleId === v.id && r.status !== "finalizada" && r.status !== "incompleta");
@@ -78,7 +99,7 @@ function Page() {
                   <p className="font-semibold">Rotas vinculadas</p>
                   <p className="text-muted-foreground">{linked.length ? linked.map((r) => `${r.code} ${r.name}`).join(" · ") : "Nenhuma rota vinculada"}</p>
                 </div>
-                <Button size="sm" variant="outline" className="mt-4" onClick={() => { setErrors({}); setForm({ ...v }); }}><Pencil className="h-4 w-4" />Editar</Button>
+                <div className="mt-4 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => { setErrors({}); setForm({ ...v }); }}><Pencil className="h-4 w-4" />Editar</Button><Button size="sm" variant="outline" disabled={archiveBusy} onClick={() => toggleArchive(v.id, !!v.archivedAt)}>{v.archivedAt ? <><ArchiveRestore className="h-4 w-4" />Restaurar</> : <><Archive className="h-4 w-4" />Arquivar</>}</Button></div>
               </article>
             );
           })}
