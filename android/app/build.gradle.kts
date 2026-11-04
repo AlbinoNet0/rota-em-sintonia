@@ -18,7 +18,7 @@ fun backendConfig(name: String, viteName: String): String {
         if (entry.isEmpty() || entry.startsWith("#")) return@firstNotNullOfOrNull null
         val parts = entry.split("=", limit = 2)
         if (parts.size != 2 || parts[0].trim() != name) return@firstNotNullOfOrNull null
-        parts[1].trim().removeSurrounding("\\\"").removeSurrounding("'")
+        parts[1].trim().removeSurrounding("\"").removeSurrounding("'")
     } ?: ""
 }
 
