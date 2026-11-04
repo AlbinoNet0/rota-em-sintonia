@@ -51,3 +51,8 @@ O APK debug serve para testes por instalação direta. Distribuição pública e
 O código do painel administrativo em `main` salva colaboradores na tabela compartilhada, gera matrículas únicas `OP-1XXX` a `OP-9XXX` e provisiona automaticamente a conta Auth para cadastros ativos. O acesso permanece no servidor; a chave `service_role` nunca deve ser incluída no APK.
 
 Esta PR Android ainda está em rascunho e não foi integrada à `main`; um APK novo depende de uma compilação após essa revisão. A integração completa das rotas, veículos, relatórios, indicadores, eventos e solicitações de alteração do painel web com o fluxo mobile continua pendente.
+
+
+## Configuração do APK
+
+No build do GitHub Actions, os valores configurados em Actions variables/secrets têm prioridade. Se estiverem ausentes, Gradle lê `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` do `.env` na raiz do repositório. A chave publishable pode estar no APK; nunca inclua `service_role`.
