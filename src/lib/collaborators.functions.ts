@@ -21,7 +21,7 @@ function createTemporaryMobilePassword(): string {
   return `Rt!${crypto.randomUUID().replace(/-/g, "")}a9`;
 }
 
-function describeAuthCreationFailure(error: { code?: string; status?: number } | null) {
+function describeAuthCreationFailure(error: { code?: string | undefined; status?: number | undefined } | null) {
   const code =
     typeof error?.code === "string" && /^[a-z][a-z0-9_]{0,79}$/i.test(error.code)
       ? error.code
