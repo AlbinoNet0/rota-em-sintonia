@@ -21,8 +21,6 @@ export const collaboratorInputSchema = z
     status: z.enum(["ativo", "inativo"]),
   })
   .strict();
-export const INITIAL_MOBILE_PASSWORD = "Lab12345!";
-
 export function mobileIdentity(matricula: string) {
   const canonical = mobileRegistrationSchema.parse(matricula);
   return {
