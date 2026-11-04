@@ -306,7 +306,13 @@ function Page() {
                               const result = await provision({ data: { collaboratorId: c.id } });
                               if (result.ok) {
                                 toast.success(result.message);
-                                await reload();
+                                try {
+                                  await reload();
+                                } catch {
+                                  setMobileAccessLoaded(true);
+                                  setMobileAccessLoadFailed(true);
+                                  toast.error("Acesso criado, mas o painel não conseguiu atualizar a situação agora.");
+                                }
                               } else toast.error(result.message);
                             } catch {
                               toast.error(
