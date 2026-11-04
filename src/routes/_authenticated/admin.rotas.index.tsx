@@ -73,7 +73,7 @@ function RoutesPage() {
     <PageHeader title="Rotas e atribuições" subtitle="Definição, sequência de pontos e atribuições" actions={<Button onClick={() => { setError(""); setForm({ code: "", name: "", points: [{ id: newPointId(), name: "", address: "" }], periodicity: "none", weekdays: [1, 2, 3, 4, 5], startsOn: todayLocal(), endsOn: "", scheduledTime: "08:00" }); }}><Plus />Nova rota</Button>} />
     <div className="mb-6 flex flex-wrap gap-3">
       <select aria-label="Visão das rotas" className={inputCls + " sm:w-auto"} value={view} onChange={(e) => setView(e.target.value as "definitions" | "occurrences")}><option value="definitions">Definições e rotas avulsas</option><option value="occurrences">Execuções programadas</option></select>
-      <div className="relative min-w-0 flex-1><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><input aria-label="Buscar rota" className={inputCls + " pl-9"} placeholder="Buscar por código ou nome" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><input aria-label="Buscar rota" className={inputCls + " pl-9"} placeholder="Buscar por código ou nome" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <select aria-label="Filtrar estado da rota" className={inputCls + " sm:w-auto"} value={status} onChange={(e) => setStatus(e.target.value)}><option value="todos">Todos os estados</option>{Object.entries(routeLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
     </div>
     {loadError && <p role="alert" className="mb-4 text-sm text-danger">{loadError}</p>}
