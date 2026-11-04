@@ -41,6 +41,11 @@ const typeLabel = {
 
 const surface = "rounded-xl border-2 border-foreground/40 bg-card shadow-[0_4px_14px_rgba(0,0,0,0.06)]";
 
+function formatRouteDisplayNumber(value?: number) {
+  if (value == null || !Number.isInteger(value) || value < 1 || value > 999999) return "—";
+  return String(value).padStart(6, "0");
+}
+
 function Overview() {
   const { data: state } = useOperations();
   const { routes, collaborators, vehicles, events } = state;
@@ -147,7 +152,7 @@ function Overview() {
                   <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-foreground/20 pt-4">
                     <div className="min-w-0">
                       <dt className="text-xs text-muted-foreground">ID da rota</dt>
-                      <dd className="mt-1 break-all text-sm font-semibold">{route.id}</dd>
+                      <dd className="mt-1 text-sm font-semibold tabular-nums">{formatRouteDisplayNumber(route.displayNumber)}</dd>
                     </div>
                     <div>
                       <dt className="text-xs text-muted-foreground">Número de pontos</dt>

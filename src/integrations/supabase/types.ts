@@ -317,6 +317,7 @@ export type Database = {
         Row: {
           archived_at: string | null
           archived_by: string | null
+          display_number: number
           code: string
           collaborator_id: string | null
           finished_at: string | null
@@ -334,6 +335,7 @@ export type Database = {
         Insert: {
           archived_at?: string | null
           archived_by?: string | null
+          display_number?: never
           code: string
           collaborator_id?: string | null
           finished_at?: string | null
@@ -351,6 +353,7 @@ export type Database = {
         Update: {
           archived_at?: string | null
           archived_by?: string | null
+          display_number?: never
           code?: string
           collaborator_id?: string | null
           finished_at?: string | null

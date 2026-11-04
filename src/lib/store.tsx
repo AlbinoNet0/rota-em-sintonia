@@ -11,7 +11,7 @@ export interface Vehicle { id: string; plate: string; model: string; capacity: s
 export interface Point { id: string; name: string; address: string; lat?: number | undefined; lng?: number | undefined }
 export type RouteStatus = "rascunho" | "disponivel" | "atribuida" | "em_andamento" | "finalizada" | "incompleta";
 export interface Route {
-  id: string; code: string; name: string; points: Point[]; status: RouteStatus;
+  id: string; code: string; name: string; points: Point[]; status: RouteStatus; displayNumber?: number | undefined;
   collaboratorId?: string | undefined; vehicleId?: string | undefined; startedAt?: string | undefined; finishedAt?: string | undefined; version: number; archivedAt?: string | undefined;
   scheduledFor?: string | undefined; scheduledAt?: string | undefined; recurrence?: RouteRecurrence | undefined;
 }
@@ -58,17 +58,17 @@ function seed(): AppState {
       { id: "v4", plate: "KLM-0N12", model: "Furgão Modelo A", capacity: "1.200 kg", status: "disponivel" },
     ],
     routes: [
-      { id: "r1", code: "RT-101", name: "Circuito Centro", status: "em_andamento", collaboratorId: "c1", vehicleId: "v1", startedAt: t(95), version: 1,
+      { id: "r1", displayNumber: 1, code: "RT-101", name: "Circuito Centro", status: "em_andamento", collaboratorId: "c1", vehicleId: "v1", startedAt: t(95), version: 1,
         points: [P("p1", "Unidade Central", "Av. Principal, 100"), P("p2", "Posto Norte", "Rua das Acácias, 45"), P("p3", "Unidade Mercado", "Praça do Mercado, 12"), P("p4", "Posto Leste", "Rua Sete, 300"), P("p5", "Retorno à Base", "Av. Principal, 100")] },
-      { id: "r2", code: "RT-102", name: "Circuito Bairros Sul", status: "atribuida", collaboratorId: "c1", vehicleId: "v4", version: 1,
+      { id: "r2", displayNumber: 2, code: "RT-102", name: "Circuito Bairros Sul", status: "atribuida", collaboratorId: "c1", vehicleId: "v4", version: 1,
         points: [P("p6", "Unidade Sul", "Rua do Porto, 8"), P("p7", "Posto Jardim", "Av. das Flores, 210"), P("p8", "Unidade Vila Nova", "Rua Dois, 77")] },
-      { id: "r3", code: "RT-103", name: "Linha Industrial", status: "atribuida", collaboratorId: "c2", vehicleId: "v2", version: 1,
+      { id: "r3", displayNumber: 3, code: "RT-103", name: "Linha Industrial", status: "atribuida", collaboratorId: "c2", vehicleId: "v2", version: 1,
         points: [P("p9", "Distrito Industrial A", "Rodovia Km 4"), P("p10", "Distrito Industrial B", "Rodovia Km 9")] },
-      { id: "r4", code: "RT-104", name: "Rota Hospitalar", status: "disponivel", version: 1,
+      { id: "r4", displayNumber: 4, code: "RT-104", name: "Rota Hospitalar", status: "disponivel", version: 1,
         points: [P("p11", "Unidade Saúde 1", "Rua Esperança, 5"), P("p12", "Unidade Saúde 2", "Av. Vida, 90")] },
-      { id: "r5", code: "RT-099", name: "Circuito Oeste", status: "finalizada", collaboratorId: "c2", vehicleId: "v2", startedAt: t(60 * 26), finishedAt: t(60 * 23), version: 2,
+      { id: "r5", displayNumber: 5, code: "RT-099", name: "Circuito Oeste", status: "finalizada", collaboratorId: "c2", vehicleId: "v2", startedAt: t(60 * 26), finishedAt: t(60 * 23), version: 2,
         points: [P("p13", "Posto Oeste", "Rua Oeste, 1"), P("p14", "Unidade Lago", "Av. do Lago, 40")] },
-      { id: "r6", code: "RT-098", name: "Circuito Serra", status: "incompleta", collaboratorId: "c4", vehicleId: "v3", startedAt: t(60 * 50), version: 1,
+      { id: "r6", displayNumber: 6, code: "RT-098", name: "Circuito Serra", status: "incompleta", collaboratorId: "c4", vehicleId: "v3", startedAt: t(60 * 50), version: 1,
         points: [P("p15", "Posto Serra", "Estrada da Serra, Km 2"), P("p16", "Unidade Mirante", "Rua Alta, 9")] },
     ],
     events: [
@@ -89,6 +89,27 @@ function seed(): AppState {
 }
 
 const KEY = "sgr-demo-v1";
+
+function normalizeRouteDisplayNumbers(state: AppState): AppState {
+  const used = new Set<number>();
+  let nextNumber = 1;
+  const routes = state.routes.map((route) => {
+    let displayNumber = route.displayNumber;
+    if (
+      displayNumber == null ||
+      !Number.isInteger(displayNumber) ||
+      displayNumber < 1 ||
+      displayNumber > 999999 ||
+      used.has(displayNumber)
+    ) {
+      while (used.has(nextNumber)) nextNumber++;
+      displayNumber = nextNumber++;
+    }
+    used.add(displayNumber);
+    return { ...route, displayNumber };
+  });
+  return { ...state, routes };
+}
 
 interface Ctx {
   state: AppState; hydrated: boolean;
@@ -126,10 +147,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) setState(JSON.parse(raw));
+      if (raw) setState(normalizeRouteDisplayNumbers(JSON.parse(raw) as AppState));
     } catch { /* ignore */ }
     setHydrated(true);
-    const onStorage = (e: StorageEvent) => { if (e.key === KEY && e.newValue) setState(JSON.parse(e.newValue)); };
+    const onStorage = (e: StorageEvent) => { if (e.key === KEY && e.newValue) setState(normalizeRouteDisplayNumbers(JSON.parse(e.newValue) as AppState)); };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
@@ -180,7 +201,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const id = r.id ?? "r" + uid();
       upd((s) => r.id
          ? { ...s, routes: s.routes.map((x) => (x.id === r.id && canEditRoute(s, x.id) ? { ...x, ...r, version: x.version + 1 } : x)) }
-        : { ...s, routes: [...s.routes, { status: "disponivel", version: 1, ...r, id } as Route] });
+        : {
+            ...s,
+            routes: [
+              ...s.routes,
+              {
+                status: "disponivel",
+                version: 1,
+                ...r,
+                id,
+                displayNumber: Math.max(0, ...s.routes.map((route) => route.displayNumber ?? 0)) + 1,
+              } as Route,
+            ],
+          });
       return id;
     },
     assignRoute: (routeId, collaboratorId, vehicleId) => {
