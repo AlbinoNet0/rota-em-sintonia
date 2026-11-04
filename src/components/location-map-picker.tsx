@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { LocateFixed, Minus, Plus, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -125,9 +132,17 @@ export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number; lng?: 
       const rect = node.getBoundingClientRect();
       const offsetX = event.clientX - rect.left - size.width / 2;
       const offsetY = event.clientY - rect.top - size.height / 2;
-      const pointAtCursor = fromWorld({ x: centerWorld.x + offsetX, y: centerWorld.y + offsetY }, zoom);
+      const pointAtCursor = fromWorld(
+        { x: centerWorld.x + offsetX, y: centerWorld.y + offsetY },
+        zoom,
+      );
       const pointAtNewZoom = toWorld(pointAtCursor, nextZoom);
-      setCenter(fromWorld({ x: pointAtNewZoom.x - offsetX, y: pointAtNewZoom.y - offsetY }, nextZoom));
+      setCenter(
+        fromWorld(
+          { x: pointAtNewZoom.x - offsetX, y: pointAtNewZoom.y - offsetY },
+          nextZoom,
+        ),
+      );
       setZoom(nextZoom);
     };
     node.addEventListener("wheel", handleWheel, { passive: false });
