@@ -86,7 +86,9 @@ export const inviteAdministrator = createServerFn({ method: "POST" }).middleware
   });
 export const updateDisplayName = createServerFn({ method: "POST" }).middleware([requireAdministrator])
   .inputValidator((input: unknown) => z.object({ userId: z.string().uuid(), displayName: displayNameSchema }).strict().parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ context, data }) => {
+    const target = await context.supabase.rpc("has_role", { _user_id: data.userId, _role: "admin" });
+    if (target.error || target.data !== true) throw new Error("AUTHORIZATION: Somente nomes de administradores podem ser editados aqui.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await supabaseAdmin.from("profiles").update({ display_name: data.displayName }).eq("id", data.userId).select("id").maybeSingle();
     if (error || !row) throw new Error("VALIDATION: Não foi possível atualizar o nome.");
