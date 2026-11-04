@@ -8,6 +8,7 @@ import {
   mobileAccessConflict,
   mobileAccessInputSchema,
   mobileIdentity,
+  mobilePasswordInputSchema,
 } from "./mobile-access-rules";
 
 type AdminContext = { supabase: SupabaseClient<Database> };
@@ -29,7 +30,7 @@ function describeAuthCreationFailure(error: { code?: string | undefined; status?
   const status = typeof error?.status === "number" ? error.status : undefined;
 
   if (code === "weak_password")
-    return `O Auth recusou a senha temporária pela política atual (código ${code}). Nenhuma proteção de senha foi desativada.`;
+    return `A senha informada não atende à política atual do Auth (código ${code}). Escolha outra senha; nenhuma proteção foi desativada.`;
   if (code === "email_address_invalid")
     return `O Auth rejeitou o e-mail interno gerado para esta matrícula (código ${code}). Confira a configuração de Auth.`;
   if (code === "user_already_exists" || code === "email_exists")
@@ -56,6 +57,7 @@ async function provisionCollaboratorAccess(
   context: AdminContext,
   collaborator: MobileCollaborator,
   resetPassword: boolean,
+  customPassword?: string,
 ): Promise<MobileProvisionResult> {
   const failure = (message: string): MobileProvisionResult => ({
     ok: false,
@@ -105,10 +107,11 @@ async function provisionCollaboratorAccess(
   let createdNewUser = false;
 
   if (!user) {
-    temporaryPassword = createTemporaryMobilePassword();
+    const password = customPassword ?? createTemporaryMobilePassword();
+    if (!customPassword) temporaryPassword = password;
     const created = await supabaseAdmin.auth.admin.createUser({
       email: identity.email,
-      password: temporaryPassword,
+      password,
       email_confirm: true,
       user_metadata: { username: identity.username },
     });
@@ -160,16 +163,21 @@ async function provisionCollaboratorAccess(
   // New accounts already received their temporary password in createUser. Existing
   // or unlinked accounts get a fresh one only when an administrator provisions access.
   if ((resetPassword || !existingLink) && !createdNewUser) {
-    temporaryPassword = createTemporaryMobilePassword();
+    const password = customPassword ?? createTemporaryMobilePassword();
+    if (!customPassword) temporaryPassword = password;
     const reset = await supabaseAdmin.auth.admin.updateUserById(user.id, {
-      password: temporaryPassword,
+      password,
       email_confirm: true,
     });
     if (reset.error)
       return failure(
         reset.error.code === "weak_password"
-          ? "O Auth recusou a senha temporária pela política atual (código weak_password). Nenhuma proteção de senha foi desativada."
-          : "Não foi possível definir a senha temporária. O vínculo não foi criado.",
+          ? customPassword
+            ? "A senha escolhida não atende à política atual do Auth. Escolha outra senha; nenhuma proteção foi desativada."
+            : "O Auth recusou a senha temporária pela política atual. Nenhuma proteção foi desativada."
+          : customPassword
+            ? "Não foi possível definir a senha escolhida. O acesso anterior foi mantido."
+            : "Não foi possível definir a senha temporária. O vínculo não foi criado.",
       );
   }
 
@@ -351,4 +359,25 @@ export const provisionMobileAccess = createServerFn({ method: "POST" })
     if (error || !collaborator)
       return { ok: false as const, message: "Colaborador não encontrado no cadastro compartilhado." };
     return provisionCollaboratorAccess(context, collaborator, true);
+  });
+
+export const setMobileAccessPassword = createServerFn({ method: "POST" })
+  .middleware([requireAdministrator])
+  .inputValidator((input: unknown) => mobilePasswordInputSchema.parse(input))
+  .handler(async ({ context, data }) => {
+    setResponseHeader("Cache-Control", "no-store");
+    const { data: collaborator, error } = await context.supabase
+      .from("collaborators")
+      .select("id,matricula,status")
+      .eq("id", data.collaboratorId)
+      .single();
+    if (error || !collaborator)
+      return { ok: false as const, matricula: "", message: "Colaborador não encontrado no cadastro compartilhado." };
+    const result = await provisionCollaboratorAccess(context, collaborator, true, data.password);
+    if (!result.ok) return result;
+    return {
+      ok: true as const,
+      matricula: result.matricula,
+      message: "Senha do acesso móvel definida para " + result.matricula + ".",
+    };
   });
