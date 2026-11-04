@@ -79,7 +79,7 @@ function Page() {
         <Button type="button" variant={archiveView === "archived" ? "secondary" : "outline"} aria-pressed={archiveView === "archived"} onClick={() => setArchiveView("archived")}>Arquivados ({state.vehicles.filter((v) => !!v.archivedAt).length})</Button>
       </div>
       <p className="mb-4 text-sm text-muted-foreground">Arquivar oculta o veículo das atribuições novas, sem apagar seus registros; você pode restaurá-lo depois.</p>
-      {pageError && <p role="alert" className="mb-4 text-sm text-danger">{pageError}</p>
+      {pageError && <p role="alert" className="mb-4 text-sm text-danger">{pageError}</p>}
       <div className="relative mb-4 max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <label htmlFor="bv" className="sr-only">Buscar veículo</label>
