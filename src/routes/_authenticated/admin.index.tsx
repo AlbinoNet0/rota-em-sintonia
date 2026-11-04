@@ -7,7 +7,6 @@ import {
   History,
   MapPinCheck,
   PlayCircle,
-  UserCheck,
 } from "lucide-react";
 import { fmtDateTime, fmtDuration } from "@/lib/store";
 import { useOperations } from "@/lib/use-operations";
@@ -40,7 +39,7 @@ const typeLabel = {
   finalizacao: "Finalização",
 } as const;
 
-const surface = "rounded-xl border-2 border-foreground/20 bg-card shadow-[0_4px_14px_rgba(0,0,0,0.06)]";
+const surface = "rounded-xl border-2 border-foreground/40 bg-card shadow-[0_4px_14px_rgba(0,0,0,0.06)]";
 
 function Overview() {
   const { data: state } = useOperations();
@@ -58,12 +57,6 @@ function Overview() {
       value: indicators.routesInProgress,
       icon: PlayCircle,
       accent: "text-primary-strong",
-    },
-    {
-      label: "Colaboradores disponíveis",
-      value: indicators.availableCollaborators,
-      icon: UserCheck,
-      accent: "text-accent-strong",
     },
     {
       label: "Ocorrências",
@@ -91,19 +84,17 @@ function Overview() {
       />
 
       <section aria-label="Panorama geral" className={surface + " overflow-hidden"}>
-        <dl className="grid grid-cols-2 md:grid-cols-4">
+        <dl className="grid grid-cols-2 md:grid-cols-3">
           {summary.map((item, index) => (
             <div
               key={item.label}
               className={
                 "min-w-0 px-4 py-4 md:px-5 " +
                 (index === 0
-                  ? "border-b border-r border-foreground/10 md:border-b-0"
+                  ? "border-b border-r border-foreground/20 md:border-b-0"
                   : index === 1
-                    ? "border-b border-foreground/10 md:border-b-0 md:border-r"
-                    : index === 2
-                      ? "border-r border-foreground/10"
-                      : "")
+                    ? "border-b border-foreground/20 md:border-b-0 md:border-r"
+                    : "")
               }
             >
               <dt className="flex items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm">
@@ -153,7 +144,7 @@ function Overview() {
                     <RoutePill s={route.status} />
                   </div>
 
-                  <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-foreground/10 pt-4">
+                  <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-foreground/20 pt-4">
                     <div className="min-w-0">
                       <dt className="text-xs text-muted-foreground">ID da rota</dt>
                       <dd className="mt-1 break-all text-sm font-semibold">{route.id}</dd>
@@ -183,7 +174,7 @@ function Overview() {
                     </div>
                   </dl>
 
-                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-foreground/10 pt-4 text-sm">
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-foreground/20 pt-4 text-sm">
                     <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                       <MapPinCheck className="h-4 w-4" aria-hidden />
                       {markers} de {route.points.length} marcadores recebidos
@@ -216,7 +207,7 @@ function Overview() {
           <span className="hidden text-xs group-open:inline">Recolher</span>
         </summary>
 
-        <div className="mt-5 grid gap-6 border-t border-foreground/10 pt-5 xl:grid-cols-2">
+        <div className="mt-5 grid gap-6 border-t border-foreground/20 pt-5 xl:grid-cols-2">
           <section aria-labelledby="historico-rotas">
             <h3 id="historico-rotas" className="text-sm font-semibold">
               Rotas anteriores
@@ -277,7 +268,7 @@ function Overview() {
             )}
           </section>
         </div>
-        <p className="mt-5 border-t border-foreground/10 pt-4 text-xs text-muted-foreground">
+        <p className="mt-5 border-t border-foreground/20 pt-4 text-xs text-muted-foreground">
           Dados da base operacional compartilhada com o aplicativo; eventos ainda na fila do aparelho só aparecem após serem aceitos pelo servidor.
         </p>
       </details>
