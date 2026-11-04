@@ -266,6 +266,53 @@ export type Database = {
           },
         ]
       }
+      route_schedules: {
+        Row: {
+          active: boolean
+          ends_on: string | null
+          id: string
+          route_id: string
+          scheduled_time: string
+          starts_on: string
+          time_zone: string
+          updated_at: string
+          updated_by: string
+          weekdays: number[]
+        }
+        Insert: {
+          active?: boolean
+          ends_on?: string | null
+          id?: string
+          route_id: string
+          scheduled_time: string
+          starts_on: string
+          time_zone?: string
+          updated_at?: string
+          updated_by: string
+          weekdays: number[]
+        }
+        Update: {
+          active?: boolean
+          ends_on?: string | null
+          id?: string
+          route_id?: string
+          scheduled_time?: string
+          starts_on?: string
+          time_zone?: string
+          updated_at?: string
+          updated_by?: string
+          weekdays?: number[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "route_schedules_route_id_fkey"
+            columns: ["route_id"]
+            isOneToOne: true
+            referencedRelation: "routes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       routes: {
         Row: {
           code: string
@@ -273,6 +320,9 @@ export type Database = {
           finished_at: string | null
           id: string
           name: string
+          schedule_id: string | null
+          scheduled_at: string | null
+          scheduled_for: string | null
           started_at: string | null
           status: string
           updated_at: string
@@ -285,6 +335,9 @@ export type Database = {
           finished_at?: string | null
           id: string
           name: string
+          schedule_id?: string | null
+          scheduled_at?: string | null
+          scheduled_for?: string | null
           started_at?: string | null
           status?: string
           updated_at?: string
@@ -297,6 +350,9 @@ export type Database = {
           finished_at?: string | null
           id?: string
           name?: string
+          schedule_id?: string | null
+          scheduled_at?: string | null
+          scheduled_for?: string | null
           started_at?: string | null
           status?: string
           updated_at?: string
@@ -316,6 +372,13 @@ export type Database = {
             columns: ["vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "routes_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "route_schedules"
             referencedColumns: ["id"]
           },
         ]
@@ -403,6 +466,18 @@ export type Database = {
       admin_link_collaborator: {
         Args: { _collaborator_id: string; _user_id: string }
         Returns: undefined
+      }
+      admin_materialize_route_occurrences: { Args: never; Returns: number }
+      admin_save_route_schedule: {
+        Args: {
+          _active: boolean
+          _ends_on: string | null
+          _route_id: string
+          _scheduled_time: string
+          _starts_on: string
+          _weekdays: number[]
+        }
+        Returns: Json
       }
       admin_save_route: {
         Args: {

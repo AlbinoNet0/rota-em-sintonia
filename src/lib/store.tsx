@@ -13,9 +13,14 @@ export type RouteStatus = "rascunho" | "disponivel" | "atribuida" | "em_andament
 export interface Route {
   id: string; code: string; name: string; points: Point[]; status: RouteStatus;
   collaboratorId?: string | undefined; vehicleId?: string | undefined; startedAt?: string | undefined; finishedAt?: string | undefined; version: number;
+  scheduledFor?: string | undefined; scheduledAt?: string | undefined; recurrence?: RouteRecurrence | undefined;
+}
+export interface RouteRecurrence {
+  id: string; routeId: string; weekdays: number[]; startsOn: string; endsOn?: string | undefined;
+  scheduledTime: string; timeZone: string; active: boolean;
 }
 export type SyncState = "local" | "enviado" | "confirmado" | "falha";
-export type EventType = "inicio" | "marcador" | "ocorrencia" | "localizacao" | "finalizacao";
+export type EventType = "inicio" | "marcador" | "ocorrencia" | "localizacao" | "finalizacao" | "chegada_unidade" | "saida_unidade";
 export interface OpEvent {
   id: string; routeId: string; collaboratorId: string; type: EventType; pointId?: string | undefined; note?: string | undefined;
   category?: string | undefined; coords?: { lat: number; lng: number; acc: number } | undefined; createdAt: string; sync: SyncState; confirmedAt?: string | undefined;

@@ -5,7 +5,8 @@ export type OperationsData = Pick<AppState, "collaborators" | "vehicles" | "rout
 type Rows = {
   collaborators: { id: string; name: string; matricula: string; phone: string; status: string }[];
   vehicles: { id: string; plate: string; model: string; capacity: string; status: string }[];
-  routes: { id: string; code: string; name: string; status: string; collaborator_id: string | null; vehicle_id: string | null; version: number; started_at: string | null; finished_at: string | null }[];
+  routes: { id: string; code: string; name: string; status: string; collaborator_id: string | null; vehicle_id: string | null; version: number; started_at: string | null; finished_at: string | null; scheduled_for: string | null; scheduled_at: string | null }[];
+  schedules: { id: string; route_id: string; weekdays: number[]; starts_on: string; ends_on: string | null; scheduled_time: string; time_zone: string; active: boolean }[];
   points: { id: string; route_id: string; route_version: number; position: number; name: string; address: string }[];
   events: { id: string; route_id: string; collaborator_id: string; event_type: string; point_id: string | null; note: string | null; category: string | null; lat: number | null; lng: number | null; accuracy: number | null; occurred_at: string; received_at: string }[];
   changes: { id: string; route_id: string; description: string; new_points: unknown; status: string; expires_at: string | null; created_at: string; responded_at: string | null }[];
@@ -45,6 +46,9 @@ export function mapOperations(rows: Rows): OperationsData {
     version: r.version,
     startedAt: r.started_at ?? undefined,
     finishedAt: r.finished_at ?? undefined,
+    scheduledFor: r.scheduled_for ?? undefined,
+    scheduledAt: r.scheduled_at ?? undefined,
+    recurrence: (() => { const schedule = rows.schedules.find((item) => item.route_id === r.id); return schedule ? { id: schedule.id, routeId: schedule.route_id, weekdays: schedule.weekdays, startsOn: schedule.starts_on, endsOn: schedule.ends_on ?? undefined, scheduledTime: schedule.scheduled_time.slice(0, 5), timeZone: schedule.time_zone, active: schedule.active } : undefined; })(),
     points: rows.points
       .filter((p) => p.route_id === r.id && p.route_version === r.version)
       .sort((a, b) => a.position - b.position)
@@ -59,7 +63,7 @@ export function mapOperations(rows: Rows): OperationsData {
     pointId: e.point_id ?? undefined,
     note: e.note ?? undefined,
     category: e.category ?? undefined,
-    coords: e.lat != null && e.lng != null ? { lat: e.lat, lng: e.lng, acc: Math.round(e.accuracy ?? 0) } : undefined,
+    coords: e.lat != null && e.lng != null ? { lat: e.lat, lng: e.lng, acc: e.accuracy == null ? -1 : Math.ceil(e.accuracy) } : undefined,
     createdAt: e.occurred_at,
     sync: "confirmado",
     confirmedAt: e.received_at,
@@ -94,6 +98,10 @@ const messages: Record<string, string> = {
   colaborador_indisponivel: "O colaborador precisa estar ativo.",
   veiculo_indisponivel: "O veículo escolhido não está disponível.",
   rota_sem_pontos: "A rota precisa de ao menos um ponto antes da atribuição.",
+  dias_invalidos: "Selecione dias válidos para a periodicidade.",
+  periodo_invalido: "A data final deve ser igual ou posterior à data inicial.",
+  horario_invalido: "Informe um horário válido para a rota.",
+  execucao_programada_nao_editavel: "Esta é uma execução gerada. Edite a definição da rota para alterar as próximas datas.",
 };
 export function operationErrorMessage(raw: string) {
   const key = Object.keys(messages).find((k) => raw.includes(k));

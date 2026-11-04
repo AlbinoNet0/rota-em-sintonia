@@ -14,6 +14,7 @@ import { PointEditor } from "@/components/point-editor";
 import { EventList } from "@/components/event-list";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 export const Route = createFileRoute("/_authenticated/admin/rotas/$id")({ head: () => pageHead("Acompanhamento da rota", "Execução, marcadores recebidos, ocorrências e alterações confirmadas pelo aplicativo operacional."), component: Detail });
+function scheduledDateLabel(value: string) { return new Date(value).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }); }
 function Detail() {
   const { id } = Route.useParams();
   const { data: state, loading, refresh } = useOperations();
@@ -32,7 +33,7 @@ function Detail() {
   const pending = changes.some((c) => ["criada", "transmitida", "recebida"].includes(c.status));
   return <>
     <Button asChild variant="link" className="mb-4 px-0"><Link to="/admin/rotas"><ArrowLeft />Rotas e atribuições</Link></Button>
-    <PageHeader title={`${route.code} · ${route.name}`} subtitle={<div className="mt-2 flex flex-wrap gap-2"><RoutePill s={route.status} /></div>} actions={route.status === "em_andamento" && <Button disabled={pending} onClick={() => { setPoints(route.points.map((p) => ({ ...p }))); setDescription(""); setResponseSeconds("0"); setError(""); setEditing(true); }}><FileEdit />Solicitar alteração</Button>} />
+    <PageHeader title={`${route.code} · ${route.name}`} subtitle={<div className="mt-2 flex flex-wrap gap-2"><RoutePill s={route.status} />{route.scheduledAt && <span className="text-sm text-muted-foreground">Execução programada: {scheduledDateLabel(route.scheduledAt)}</span>}{route.recurrence && <span className="text-sm text-muted-foreground">Periodicidade {route.recurrence.active ? "ativa" : "pausada"} · {route.recurrence.scheduledTime}</span>}</div>} actions={route.status === "em_andamento" && <Button disabled={pending} onClick={() => { setPoints(route.points.map((p) => ({ ...p }))); setDescription(""); setResponseSeconds("0"); setError(""); setEditing(true); }}><FileEdit />Solicitar alteração</Button>} />
     <dl className="mb-8 grid gap-5 border-y py-5 sm:grid-cols-2 xl:grid-cols-4">{[
       ["Responsável", state.collaborators.find((c) => c.id === route.collaboratorId)?.name ?? "Não atribuído"],
       ["Veículo", state.vehicles.find((v) => v.id === route.vehicleId)?.plate ?? "Não associado"],
@@ -41,8 +42,11 @@ function Detail() {
     ].map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold">{value}</dd></div>)}</dl>
     <div className="grid gap-8 xl:grid-cols-[1fr_1.3fr]">
       <section><h2 className="text-lg font-bold">Sequência vigente <span className="text-sm font-normal text-muted-foreground">· versão {route.version}</span></h2><ol className="mt-4">{route.points.map((point, index) => {
+        const arrival = events.find((e) => e.type === "chegada_unidade" && e.pointId === point.id);
+        const departure = events.find((e) => e.type === "saida_unidade" && e.pointId === point.id);
         const passed = events.some((e) => e.type === "marcador" && e.pointId === point.id && e.sync === "confirmado");
-        return <li key={point.id} className="flex gap-3 border-l-2 border-primary/25 pb-6 pl-4"><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${passed ? "bg-success-soft text-success" : "bg-primary-soft text-primary-strong"}`}>{passed ? <CheckCircle2 className="h-4 w-4" /> : index + 1}</span><div><p className="font-semibold">{point.name}</p><p className="text-sm text-muted-foreground">{point.address}</p>{passed && <p className="mt-1 text-xs text-success">Passagem confirmada</p>}</div></li>;
+        const complete = !!departure || passed;
+        return <li key={point.id} className="flex gap-3 border-l-2 border-primary/25 pb-6 pl-4"><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${complete ? "bg-success-soft text-success" : "bg-primary-soft text-primary-strong"}`}>{complete ? <CheckCircle2 className="h-4 w-4" /> : index + 1}</span><div><p className="font-semibold">{point.name}</p><p className="text-sm text-muted-foreground">{point.address}</p>{arrival ? <p className="mt-1 text-xs text-primary">Chegada registrada · {fmtDateTime(arrival.createdAt)}</p> : <p className="mt-1 text-xs text-muted-foreground">Aguardando chegada</p>}{departure ? <p className="text-xs text-success">Saída registrada · {fmtDateTime(departure.createdAt)}</p> : arrival ? <p className="text-xs text-muted-foreground">Aguardando saída</p> : null}{passed && !arrival && <p className="mt-1 text-xs text-success">Marcador de passagem registrado</p>}</div></li>;
       })}</ol></section>
       <section><h2 className="text-lg font-bold">Histórico recebido</h2><EventList events={events} points={route.points} /></section>
     </div>

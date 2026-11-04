@@ -1,9 +1,9 @@
-import { Flag, MapPin, MapPinCheck, MessageSquareWarning, PlayCircle } from "lucide-react";
+import { Flag, LogIn, LogOut, MapPin, MapPinCheck, MessageSquareWarning, PlayCircle, type LucideIcon } from "lucide-react";
 import { EmptyState, SyncPill } from "@/components/status";
-import { fmtDateTime, type OpEvent, type Point } from "@/lib/store";
+import { fmtDateTime, type EventType, type OpEvent, type Point } from "@/lib/store";
 
-export const eventLabels = { inicio: "Início de execução", marcador: "Marcador de passagem", ocorrencia: "Ocorrência", localizacao: "Localização simulada", finalizacao: "Finalização" };
-const icons = { inicio: PlayCircle, marcador: MapPinCheck, ocorrencia: MessageSquareWarning, localizacao: MapPin, finalizacao: Flag };
+export const eventLabels: Record<EventType, string> = { inicio: "Início de execução", marcador: "Marcador de passagem", chegada_unidade: "Chegada à unidade", saida_unidade: "Saída da unidade", ocorrencia: "Ocorrência", localizacao: "Localização", finalizacao: "Finalização" };
+const icons: Record<EventType, LucideIcon> = { inicio: PlayCircle, marcador: MapPinCheck, chegada_unidade: LogIn, saida_unidade: LogOut, ocorrencia: MessageSquareWarning, localizacao: MapPin, finalizacao: Flag };
 
 export function EventList({ events, points }: { events: OpEvent[]; points: Point[] }) {
   if (!events.length) return <EmptyState title="Nenhum registro disponível" />;
@@ -15,7 +15,7 @@ export function EventList({ events, points }: { events: OpEvent[]; points: Point
       <div className="min-w-0 flex-1 space-y-1">
         <p className="font-semibold">{eventLabels[event.type]}{point ? ` · ${point.name}` : ""}</p>
         {event.note && <p className="break-words text-sm">{event.category} · {event.note}</p>}
-        {event.coords && <p className="text-sm text-muted-foreground">{event.coords.lat.toFixed(5)}, {event.coords.lng.toFixed(5)} · precisão simulada {event.coords.acc} m</p>}
+        {event.coords && <div className="text-sm text-muted-foreground"><p>{event.coords.lat.toFixed(5)}, {event.coords.lng.toFixed(5)}{event.coords.acc > 0 ? ` · precisão informada pelo aparelho ±${event.coords.acc} m` : " · precisão não informada"}</p><a className="text-primary underline underline-offset-2" href={`https://www.google.com/maps?q=${event.coords.lat},${event.coords.lng}`} target="_blank" rel="noreferrer">Abrir localização no mapa</a></div>}
         <p className="text-xs text-muted-foreground">{fmtDateTime(event.createdAt)}</p>
         <div className="overflow-x-auto pb-1"><SyncPill s={event.sync} /></div>
       </div>

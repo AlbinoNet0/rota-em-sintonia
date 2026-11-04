@@ -17,6 +17,14 @@ export const routeInputSchema = z.object({
   points: z.array(pointSchema).min(1).max(100),
   expectedVersion: z.number().int().positive().optional(),
 });
+export const routeScheduleInputSchema = z.object({
+  routeId: id,
+  active: z.boolean(),
+  weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7),
+  startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  scheduledTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+});
 export const assignInputSchema = z.object({
   routeId: id,
   collaboratorId: id.nullable(),
@@ -41,21 +49,25 @@ export const loadOperations = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     setResponseHeader("Cache-Control", "no-store");
     const s = context.supabase;
-    const [c, v, r, p, e, ch] = await Promise.all([
+    const materialized = await s.rpc("admin_materialize_route_occurrences");
+    if (materialized.error) throw new Error("INTERNAL: Não foi possível preparar as próximas execuções periódicas.");
+    const [c, v, r, p, e, ch, schedules] = await Promise.all([
       s.from("collaborators").select("id,name,matricula,phone,status").order("name"),
       s.from("vehicles").select("id,plate,model,capacity,status").order("plate"),
-      s.from("routes").select("id,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at").order("code"),
+      s.from("routes").select("id,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at").order("code"),
       s.from("route_points").select("id,route_id,route_version,position,name,address"),
       s.from("route_events").select("id,route_id,collaborator_id,event_type,point_id,note,category,lat,lng,accuracy,occurred_at,received_at").order("occurred_at"),
       s.from("route_changes").select("id,route_id,description,new_points,status,expires_at,created_at,responded_at").order("created_at"),
+      s.from("route_schedules").select("id,route_id,weekdays,starts_on,ends_on,scheduled_time,time_zone,active"),
     ]);
-    const err = c.error || v.error || r.error || p.error || e.error || ch.error;
+    const err = c.error || v.error || r.error || p.error || e.error || ch.error || schedules.error;
     if (err) throw new Error("INTERNAL: Não foi possível consultar a base operacional.");
     return mapOperations({
       collaborators: c.data ?? [],
       vehicles: v.data ?? [],
       routes: r.data ?? [],
       points: p.data ?? [],
+      schedules: schedules.data ?? [],
       events: e.data ?? [],
       changes: ch.data ?? [],
     });
@@ -74,6 +86,22 @@ export const saveRoute = createServerFn({ method: "POST" })
     });
     if (error) return { ok: false as const, message: operationErrorMessage(error.message) };
     return { ok: true as const, route: result as { id: string; version: number } };
+  });
+
+export const saveRouteSchedule = createServerFn({ method: "POST" })
+  .middleware([requireAdministrator])
+  .inputValidator((input: unknown) => routeScheduleInputSchema.parse(input))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("admin_save_route_schedule", {
+      _route_id: data.routeId,
+      _active: data.active,
+      _weekdays: data.weekdays,
+      _starts_on: data.startsOn,
+      _ends_on: data.endsOn,
+      _scheduled_time: data.scheduledTime,
+    });
+    if (error) return { ok: false as const, message: operationErrorMessage(error.message) };
+    return { ok: true as const };
   });
 
 export const assignRoute = createServerFn({ method: "POST" })

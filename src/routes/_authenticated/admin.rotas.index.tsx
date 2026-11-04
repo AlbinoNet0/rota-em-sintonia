@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { newPointId, type AppState, type Route as RouteData, type Point } from "@/lib/store";
 import { useOperations } from "@/lib/use-operations";
-import { saveRoute, assignRoute as assignRouteFn } from "@/lib/operations.functions";
+import { saveRoute, saveRouteSchedule, assignRoute as assignRouteFn } from "@/lib/operations.functions";
 import { pageHead } from "@/lib/page-head";
 import { canAssignRoute, canEditRoute } from "@/lib/operation-rules";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
@@ -15,32 +15,48 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/admin/rotas/")({ head: () => pageHead("Rotas e atribuições", "Definição de rotas, sequência de pontos e atribuição de colaboradores e veículos."), component: RoutesPage });
-type Form = { id?: string; code: string; name: string; points: Point[]; version?: number };
+type Periodicity = "none" | "daily" | "weekly";
+type Form = { id?: string; scheduleId?: string; code: string; name: string; points: Point[]; version?: number; periodicity: Periodicity; weekdays: number[]; startsOn: string; endsOn: string; scheduledTime: string };
+const weekdayLabels = [{ day: 1, label: "Seg" }, { day: 2, label: "Ter" }, { day: 3, label: "Qua" }, { day: 4, label: "Qui" }, { day: 5, label: "Sex" }, { day: 6, label: "Sáb" }, { day: 7, label: "Dom" }];
+function todayLocal() { return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date()); }
+function scheduledDateLabel(value: string) { return new Date(value).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }); }
+function formFromRoute(route: RouteData): Form {
+  const recurrence = route.recurrence;
+  return { id: route.id, scheduleId: recurrence?.id, version: route.version, code: route.code, name: route.name, points: route.points.map((p) => ({ ...p })), periodicity: !recurrence || !recurrence.active ? "none" : recurrence.weekdays.length === 7 ? "daily" : "weekly", weekdays: recurrence?.weekdays ?? [1, 2, 3, 4, 5], startsOn: recurrence?.startsOn ?? todayLocal(), endsOn: recurrence?.endsOn ?? "", scheduledTime: recurrence?.scheduledTime ?? "08:00" };
+}
 function RoutesPage() {
   const { data, loading, error: loadError, refresh } = useOperations();
   const state = data as AppState;
   const saveRouteCall = useServerFn(saveRoute);
   const assignCall = useServerFn(assignRouteFn);
+  const saveScheduleCall = useServerFn(saveRouteSchedule);
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("todos");
+  const [view, setView] = useState<"definitions" | "occurrences">("definitions");
   const [form, setForm] = useState<Form | null>(null);
   const [assignment, setAssignment] = useState<RouteData | null>(null);
   const [collaboratorId, setCollaborator] = useState("");
   const [vehicleId, setVehicle] = useState("");
   const [error, setError] = useState("");
-  const list = state.routes.filter((r) => (status === "todos" || status === r.status) && `${r.code} ${r.name}`.toLowerCase().includes(q.toLowerCase()));
+  const list = state.routes.filter((r) => (status === "todos" || status === r.status) && (view === "occurrences" ? !!r.scheduledAt : !r.scheduledAt) && `${r.code} ${r.name}`.toLowerCase().includes(q.toLowerCase()));
   async function save() {
     if (!form) return;
     if (form.id && !canEditRoute(state, form.id)) { setError("Esta execução já começou. Altere a sequência pelo acompanhamento da rota."); return; }
     if (!form.code.trim() || !form.name.trim()) { setError("Informe o código e o nome da rota."); return; }
+    if (form.periodicity === "weekly" && !form.weekdays.length) { setError("Selecione ao menos um dia da semana."); return; }
+    if (form.periodicity !== "none" && (!form.startsOn || !form.scheduledTime || (form.endsOn && form.endsOn < form.startsOn))) { setError("Revise as datas e o horário da periodicidade."); return; }
     if (state.routes.some((r) => r.code.toLowerCase() === form.code.trim().toLowerCase() && r.id !== form.id)) { setError("Este código já pertence a outra rota."); return; }
     if (!form.points.length || form.points.some((p) => !p.name.trim() || !p.address.trim())) { setError("Adicione ao menos um ponto e preencha nome e endereço de todos os pontos."); return; }
     setBusy(true);
     try {
       const result = await saveRouteCall({ data: { id: form.id, expectedVersion: form.version, code: form.code.trim(), name: form.name.trim(), points: form.points.map((p) => ({ ...p, name: p.name.trim(), address: p.address.trim() })) } });
       if (!result.ok) { setError(result.message); return; }
-      await refresh(); setForm(null); toast.success("Definição da rota salva na base operacional");
+      if (form.periodicity !== "none" || form.scheduleId) {
+        const scheduleResult = await saveScheduleCall({ data: { routeId: result.route.id, active: form.periodicity !== "none", weekdays: form.periodicity === "daily" || !form.weekdays.length ? [1, 2, 3, 4, 5, 6, 7] : form.weekdays, startsOn: form.startsOn, endsOn: form.endsOn || null, scheduledTime: form.scheduledTime } });
+        if (!scheduleResult.ok) { setForm({ ...form, id: result.route.id, version: result.route.version }); setError(`A rota foi salva, mas a periodicidade não: ${scheduleResult.message}`); return; }
+      }
+      await refresh(); setForm(null); toast.success("Rota e periodicidade salvas; as próximas execuções serão criadas automaticamente");
     } catch { setError("Não foi possível salvar a rota. Verifique a conexão e tente novamente."); } finally { setBusy(false); }
   }
   async function assign() {
@@ -54,24 +70,26 @@ function RoutesPage() {
     } catch { setError("Não foi possível salvar a atribuição. Verifique a conexão e tente novamente."); } finally { setBusy(false); }
   }
   return <>
-    <PageHeader title="Rotas e atribuições" subtitle="Definição, sequência de pontos e atribuições" actions={<Button onClick={() => { setError(""); setForm({ code: "", name: "", points: [{ id: newPointId(), name: "", address: "" }] }); }}><Plus />Nova rota</Button>} />
+    <PageHeader title="Rotas e atribuições" subtitle="Definição, sequência de pontos e atribuições" actions={<Button onClick={() => { setError(""); setForm({ code: "", name: "", points: [{ id: newPointId(), name: "", address: "" }], periodicity: "none", weekdays: [1, 2, 3, 4, 5], startsOn: todayLocal(), endsOn: "", scheduledTime: "08:00" }); }}><Plus />Nova rota</Button>} />
     <div className="mb-6 flex flex-wrap gap-3">
-      <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><input aria-label="Buscar rota" className={inputCls + " pl-9"} placeholder="Buscar por código ou nome" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <select aria-label="Visão das rotas" className={inputCls + " sm:w-auto"} value={view} onChange={(e) => setView(e.target.value as "definitions" | "occurrences")}><option value="definitions">Definições e rotas avulsas</option><option value="occurrences">Execuções programadas</option></select>
+      <div className="relative min-w-0 flex-1><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><input aria-label="Buscar rota" className={inputCls + " pl-9"} placeholder="Buscar por código ou nome" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <select aria-label="Filtrar estado da rota" className={inputCls + " sm:w-auto"} value={status} onChange={(e) => setStatus(e.target.value)}><option value="todos">Todos os estados</option>{Object.entries(routeLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
     </div>
     {loadError && <p role="alert" className="mb-4 text-sm text-danger">{loadError}</p>}
     {loading ? <p className="text-sm text-muted-foreground">Carregando rotas da base operacional…</p> : !list.length ? <EmptyState title="Nenhuma rota encontrada" text="Ajuste a busca ou os filtros." /> : <div className="divide-y border-y">{list.map((r) => {
-      const editable = canEditRoute(state, r.id);
+      const editable = !r.scheduledAt && canEditRoute(state, r.id);
+      const recurrenceLabel = r.recurrence ? `${r.recurrence.active ? (r.recurrence.weekdays.length === 7 ? "Diária" : `Semanal · ${r.recurrence.weekdays.map((day) => weekdayLabels.find((item) => item.day === day)?.label).filter(Boolean).join(", ")}`) : "Periodicidade pausada"} · ${r.recurrence.scheduledTime}` : null;
       return <article key={r.id} className="flex flex-wrap items-center gap-4 py-5">
-        <div className="min-w-0 flex-1"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="text-xs font-bold text-accent-strong">{r.code}</span><RoutePill s={r.status} /></div><h2 className="text-lg font-semibold">{r.name}</h2><p className="mt-1 text-sm text-muted-foreground">{r.points.length} pontos · {state.collaborators.find((c) => c.id === r.collaboratorId)?.name ?? "Sem colaborador"} · {state.vehicles.find((v) => v.id === r.vehicleId)?.plate ?? "Sem veículo"}</p></div>
+        <div className="min-w-0 flex-1"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="text-xs font-bold text-accent-strong">{r.code}</span><RoutePill s={r.status} /></div><h2 className="text-lg font-semibold">{r.name}</h2><p className="mt-1 text-sm text-muted-foreground">{r.points.length} pontos · {state.collaborators.find((c) => c.id === r.collaboratorId)?.name ?? "Sem colaborador"} · {state.vehicles.find((v) => v.id === r.vehicleId)?.plate ?? "Sem veículo"}</p>{recurrenceLabel && <p className="mt-1 text-sm font-medium text-primary">Periodicidade: {recurrenceLabel}{r.recurrence?.endsOn ? ` · até ${new Date(`${r.recurrence.endsOn}T12:00:00`).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : ""}</p>}{r.scheduledAt && <p className="mt-1 text-sm font-medium text-primary">Execução programada: {scheduledDateLabel(r.scheduledAt)}</p>}</div>
         <div className="flex flex-wrap gap-2">
-          {editable && <><Button variant="ghost" size="icon" title="Editar definição" aria-label={`Editar ${r.code}`} onClick={() => { setError(""); setForm({ id: r.id, version: r.version, code: r.code, name: r.name, points: r.points.map((p) => ({ ...p })) }); }}><Pencil /></Button><Button variant="outline" onClick={() => { setError(""); setAssignment(r); setCollaborator(r.collaboratorId ?? ""); setVehicle(r.vehicleId ?? ""); }}><UserRoundCheck />Atribuir</Button></>}
+          {editable && <><Button variant="ghost" size="icon" title="Editar definição e periodicidade" aria-label={`Editar ${r.code}`} onClick={() => { setError(""); setForm(formFromRoute(r)); }}><Pencil /></Button><Button variant="outline" onClick={() => { setError(""); setAssignment(r); setCollaborator(r.collaboratorId ?? ""); setVehicle(r.vehicleId ?? ""); }}><UserRoundCheck />Atribuir</Button></>}
           <Button variant="secondary" asChild><Link to="/admin/rotas/$id" params={{ id: r.id }}>Acompanhar<ArrowRight /></Link></Button>
         </div>
       </article>;
     })}</div>}
     <Dialog open={!!form} onOpenChange={(open) => !open && setForm(null)}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>{form?.id ? "Editar rota" : "Nova rota"}</DialogTitle><DialogDescription>Definição e sequência dos pontos da rota</DialogDescription></DialogHeader>
-      {form && <div className="space-y-4"><div className="grid gap-4 sm:grid-cols-2"><Field id="route-code" label="Código"><input id="route-code" className={inputCls} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} /></Field><Field id="route-name" label="Nome da rota"><input id="route-name" className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field></div><h3 className="font-semibold">Sequência de pontos</h3><PointEditor points={form.points} onChange={(points) => setForm({ ...form, points })} /></div>}
+      {form && <div className="space-y-4"><div className="grid gap-4 sm:grid-cols-2"><Field id="route-code" label="Código"><input id="route-code" className={inputCls} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} /></Field><Field id="route-name" label="Nome da rota"><input id="route-name" className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field></div><Field id="route-periodicity" label="Periodicidade"><select id="route-periodicity" className={inputCls} value={form.periodicity} onChange={(e) => setForm({ ...form, periodicity: e.target.value as Periodicity })}><option value="none">Uma execução</option><option value="daily">Todos os dias</option><option value="weekly">Dias selecionados da semana</option></select></Field>{form.periodicity !== "none" && <><div className="grid gap-4 sm:grid-cols-3"><Field id="route-starts-on" label="Iniciar em"><input id="route-starts-on" type="date" className={inputCls} value={form.startsOn} onChange={(e) => setForm({ ...form, startsOn: e.target.value })} /></Field><Field id="route-ends-on" label="Encerrar em (opcional)"><input id="route-ends-on" type="date" className={inputCls} value={form.endsOn} min={form.startsOn} onChange={(e) => setForm({ ...form, endsOn: e.target.value })} /></Field><Field id="route-time" label="Horário previsto"><input id="route-time" type="time" className={inputCls} value={form.scheduledTime} onChange={(e) => setForm({ ...form, scheduledTime: e.target.value })} /></Field></div>{form.periodicity === "weekly" && <fieldset><legend className="mb-2 text-sm font-medium">Dias da semana</legend><div className="flex flex-wrap gap-3">{weekdayLabels.map((item) => <label key={item.day} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm"><input type="checkbox" checked={form.weekdays.includes(item.day)} onChange={(e) => setForm({ ...form, weekdays: e.target.checked ? [...form.weekdays, item.day].sort((a, b) => a - b) : form.weekdays.filter((day) => day !== item.day) })} />{item.label}</label>)}</div></fieldset>}<p className="text-xs text-muted-foreground">As execuções programadas serão criadas automaticamente para as próximas duas semanas, no horário de Brasília.</p></>}{form.scheduleId && form.periodicity === "none" && <p className="text-xs text-muted-foreground">A pausa impede novas gerações. Execuções já criadas continuam na agenda do colaborador.</p>}<h3 className="font-semibold">Sequência de pontos</h3><PointEditor points={form.points} onChange={(points) => setForm({ ...form, points })} /></div>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}<DialogFooter><Button variant="outline" onClick={() => setForm(null)}>Cancelar</Button><Button disabled={busy} onClick={save}>{busy ? "Salvando…" : "Salvar rota"}</Button></DialogFooter>
     </DialogContent></Dialog>
     <Dialog open={!!assignment} onOpenChange={(open) => !open && setAssignment(null)}><DialogContent><DialogHeader><DialogTitle>Atribuir {assignment?.code}</DialogTitle><DialogDescription>{assignment?.name}</DialogDescription></DialogHeader>
