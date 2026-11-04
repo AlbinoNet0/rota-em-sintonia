@@ -1,5 +1,5 @@
 import type React from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import {
@@ -58,6 +58,8 @@ function Accounts() {
   const update = useServerFn(setAdministrator);
   const read = useServerFn(listAccounts);
   const provision = useServerFn(provisionMobileAccess);
+  const router = useRouter();
+  const [listWarning, setListWarning] = useState("");
   const invite = useServerFn(inviteAdministrator);
   const rename = useServerFn(updateDisplayName);
   const [inviteName, setInviteName] = useState("");
@@ -83,7 +85,8 @@ function Accounts() {
       if (result.ok) {
         setInviteName("");
         setInviteEmail("");
-        await refresh();
+        setListWarning("");
+        try { await refresh(); } catch { setListWarning("O convite foi enviado, mas a lista não atualizou agora. Recarregue a página."); }
       }
     } catch {
       setInviteFeedback({ ok: false, text: "Não foi possível enviar o convite. Confira o nome e o e-mail." });
@@ -103,9 +106,11 @@ function Accounts() {
     setRenameFeedback(null);
     try {
       await rename({ data: { userId: editing.id, displayName: value } });
-      await refresh();
       setEditing(null);
       setRenameFeedback({ ok: true, text: "Nome atualizado." });
+      setListWarning("");
+      try { await refresh(); } catch { setListWarning("O nome foi salvo, mas a lista não atualizou agora. Recarregue a página."); }
+      void router.invalidate();
     } catch {
       setRenameFeedback({ ok: false, text: "Não foi possível atualizar o nome." });
     } finally {
@@ -180,6 +185,7 @@ function Accounts() {
 
           <div>
             <h3 className="mb-3 text-sm font-semibold">Administradores autorizados</h3>
+            {listWarning && <p role="alert" className="mb-2 text-sm text-warning">{listWarning}</p>}
             {renameFeedback && (
               <p role={renameFeedback.ok ? "status" : "alert"} className={renameFeedback.ok ? "mb-2 text-sm text-success" : "mb-2 text-sm text-danger"}>
                 {renameFeedback.text}
