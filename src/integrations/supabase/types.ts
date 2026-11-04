@@ -73,16 +73,19 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          display_name: string | null
           id: string
           username: string
         }
         Insert: {
           created_at?: string
+          display_name?: string | null
           id: string
           username: string
         }
         Update: {
           created_at?: string
+          display_name?: string | null
           id?: string
           username?: string
         }
