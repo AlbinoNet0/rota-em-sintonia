@@ -2,6 +2,11 @@ name: Android APK manual
 
 on:
   workflow_dispatch:
+  push:
+    branches: [codex/android-mobile-foundation]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-manual.yml"
 
 permissions:
   contents: read
