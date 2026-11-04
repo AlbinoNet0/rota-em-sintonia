@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.platform.LocalContext
@@ -56,7 +60,27 @@ fun RotaApp() {
     var selectedRouteId by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
+    var noticeIsError by remember { mutableStateOf(false) }
+    var supportCode by remember { mutableStateOf<String?>(null) }
     val online = rememberOnline()
+
+    fun postNotice(message: String) {
+        notice = message
+        noticeIsError = false
+        supportCode = null
+    }
+
+    fun postError(error: Throwable, fallback: String) {
+        notice = error.toFriendlyMessage(fallback)
+        noticeIsError = true
+        supportCode = (error as? BackendException)?.diagnosticCode
+    }
+
+    fun clearNotice() {
+        notice = ""
+        noticeIsError = false
+        supportCode = null
+    }
     val userId = session?.userId.orEmpty()
     val routes by graph.database.routeDao().observe(userId).collectAsState(initial = emptyList())
     val collaborator by graph.database.collaboratorDao().observe(userId).collectAsState(initial = null)
@@ -80,9 +104,9 @@ fun RotaApp() {
                         graph.repository.signOut()
                         session = null
                         selectedRouteId = null
-                        notice = error.message ?: "Acesso móvel não liberado."
+                        postError(error, "Seu acesso móvel não está liberado. Peça ao administrador para conferir o vínculo.")
                     } else {
-                        notice = error.message ?: "A sincronização será tentada novamente."
+                        postError(error, "Não foi possível sincronizar agora. Seus dados locais foram mantidos.")
                     }
                 }
             }
@@ -94,26 +118,30 @@ fun RotaApp() {
             when {
                 session == null -> LoginScreen(
                     apiConfigured = graph.api.isConfigured,
+                    online = online,
                     busy = busy,
                     notice = notice,
+                    noticeIsError = noticeIsError,
+                    supportCode = supportCode,
                     mfaPending = mfaPrompt != null,
+                    onClearNotice = { clearNotice() },
                     onLogin = { matricula, password ->
                         busy = true
-                        notice = ""
+                        clearNotice()
                         scope.launch {
                             try {
                                 when (val outcome = graph.repository.login(matricula, password)) {
                                     is LoginOutcome.SignedIn -> {
                                         session = outcome.session
-                                        notice = "Conta autenticada. Carregando rotas atribuídas…"
+                                        postNotice("Conta autenticada. Carregando rotas atribuídas…")
                                     }
                                     is LoginOutcome.RequiresTotp -> {
                                         mfaPrompt = outcome.prompt
-                                        notice = "Digite o código atual do autenticador."
+                                        postNotice("Digite o código atual do autenticador.")
                                     }
                                 }
                             } catch (error: Exception) {
-                                notice = error.message ?: "Não foi possível entrar."
+                                postError(error, "Não foi possível entrar. Confira sua conexão e tente novamente.")
                             } finally { busy = false }
                         }
                     },
@@ -125,9 +153,9 @@ fun RotaApp() {
                                 try {
                                     session = graph.repository.verifyMfa(prompt, code)
                                     mfaPrompt = null
-                                    notice = "Verificação concluída. Carregando rotas atribuídas…"
+                                    postNotice("Verificação concluída. Carregando rotas atribuídas…")
                                 } catch (error: Exception) {
-                                    notice = error.message ?: "Código MFA inválido."
+                                    postError(error, "Não foi possível confirmar o código. Confira o autenticador e tente novamente.")
                                 } finally { busy = false }
                             }
                         }
@@ -141,14 +169,16 @@ fun RotaApp() {
                     online = online,
                     busy = busy,
                     notice = notice,
+                    noticeIsError = noticeIsError,
+                    supportCode = supportCode,
                     onSync = {
                         busy = true
                         scope.launch {
                             try {
                                 val report = graph.repository.syncNow()
-                                notice = "Sincronização concluída: ${report.confirmed} confirmado(s), ${report.rejected} rejeitado(s), ${report.routeCount} rota(s)."
+                                postNotice("Sincronização concluída: ${report.confirmed} confirmado(s), ${report.rejected} rejeitado(s), ${report.routeCount} rota(s).")
                             } catch (error: Exception) {
-                                notice = error.message ?: "Sem confirmação do servidor; os dados locais foram mantidos."
+                                postError(error, "Não foi possível confirmar a sincronização. Os dados locais foram mantidos.")
                             } finally { busy = false }
                         }
                     },
@@ -157,7 +187,7 @@ fun RotaApp() {
                         scope.launch {
                             graph.repository.signOut()
                             session = null
-                            notice = "Sessão encerrada; os registros locais continuam separados por conta."
+                            postNotice("Sessão encerrada; os registros locais continuam separados por conta.")
                         }
                     },
                 )
@@ -169,16 +199,18 @@ fun RotaApp() {
                     online = online,
                     busy = busy,
                     notice = notice,
+                    noticeIsError = noticeIsError,
+                    supportCode = supportCode,
                     onBack = { selectedRouteId = null },
                     onRecord = { type, pointId, note, category ->
                         busy = true
                         scope.launch {
                             try {
                                 graph.repository.recordEvent(activeRoute.id, type, pointId, note, category)
-                                notice = if (online) "Registro enviado; aguardando confirmação do servidor."
-                                    else "Registro guardado neste aparelho; será enviado quando houver internet."
+                                postNotice(if (online) "Registro enviado; aguardando confirmação do servidor."
+                                    else "Registro guardado neste aparelho; será enviado quando houver internet.")
                             } catch (error: Exception) {
-                                notice = error.message ?: "Não foi possível registrar esta ação."
+                                postError(error, "Não foi possível registrar esta ação. Os dados locais foram preservados.")
                             } finally { busy = false }
                         }
                     },
@@ -187,9 +219,9 @@ fun RotaApp() {
                         scope.launch {
                             try {
                                 graph.repository.respondToChange(change.id, accept)
-                                notice = "Resposta confirmada pelo servidor."
+                                postNotice("Resposta confirmada pelo servidor.")
                             } catch (error: Exception) {
-                                notice = error.message ?: "A resposta não foi confirmada."
+                                postError(error, "A resposta não foi confirmada. Tente novamente quando houver conexão.")
                             } finally { busy = false }
                         }
                     },
@@ -202,40 +234,103 @@ fun RotaApp() {
 @Composable
 private fun LoginScreen(
     apiConfigured: Boolean,
+    online: Boolean,
     busy: Boolean,
     notice: String,
+    noticeIsError: Boolean,
+    supportCode: String?,
     mfaPending: Boolean,
     onLogin: (String, String) -> Unit,
     onVerifyMfa: (String) -> Unit,
+    onClearNotice: () -> Unit,
 ) {
     var matricula by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
+    var showPasswordHelp by remember { mutableStateOf(false) }
+
+    if (showPasswordHelp) {
+        AlertDialog(
+            onDismissRequest = { showPasswordHelp = false },
+            title = { Text("Como redefinir a senha") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("O acesso por matrícula não usa redefinição por e-mail neste aplicativo.")
+                    Text("Peça ao administrador para abrir Acessos → Colaboradores do transporte e gerar ou repor o acesso da sua matrícula.")
+                    Text("O administrador deve compartilhar a senha provisória por um canal seguro. Depois, volte aqui e entre com ela.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPasswordHelp = false }) { Text("Entendi") }
+            },
+        )
+    }
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
         Text("Rota em Sintonia", style = MaterialTheme.typography.headlineMedium)
         Text("Acesso operacional", style = MaterialTheme.typography.titleMedium)
-        Text("Use a matrícula cadastrada. Somente colaboradores ativos podem acessar.", style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "Use a matrícula cadastrada. Somente colaboradores ativos podem acessar.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
         Spacer(Modifier.height(20.dp))
+
         if (!apiConfigured) {
-            Text("Backend não configurado. Defina SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY no build.")
+            FeedbackMessage(
+                text = "Este aplicativo não está conectado ao serviço. Peça ao administrador uma versão atualizada.",
+                isError = true,
+                supportCode = null,
+            )
+            Spacer(Modifier.height(12.dp))
+        } else {
+            Text(
+                if (online) "Conexão de internet disponível."
+                else "Sem internet. Conecte o aparelho para entrar pela primeira vez.",
+                color = if (online) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
             Spacer(Modifier.height(12.dp))
         }
+
         if (mfaPending) {
-            OutlinedTextField(code, { code = it.filter(Char::isDigit).take(8) }, label = { Text("Código do autenticador") }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
+            OutlinedTextField(
+                value = code,
+                onValueChange = {
+                    code = it.filter(Char::isDigit).take(8)
+                    if (noticeIsError) onClearNotice()
+                },
+                label = { Text("Código do autenticador") },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy,
+            )
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { onVerifyMfa(code) }, enabled = code.length >= 6 && !busy) {
-                Text(if (busy) "Verificando…" else "Confirmar código")
+            Button(onClick = { onVerifyMfa(code) }, enabled = code.length >= 6 && !busy && online) {
+                Text(if (busy) "Verificando…" else if (!online) "Conecte-se para continuar" else "Confirmar código")
             }
         } else {
-            OutlinedTextField(matricula, { matricula = it }, label = { Text("Matrícula") }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
+            OutlinedTextField(
+                value = matricula,
+                onValueChange = {
+                    matricula = it
+                    if (noticeIsError) onClearNotice()
+                },
+                label = { Text("Matrícula") },
+                placeholder = { Text("OP-1000") },
+                supportingText = { Text("Exemplo: OP-1000") },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy,
+            )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = {
+                    password = it
+                    if (noticeIsError) onClearNotice()
+                },
                 label = { Text("Senha") },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !busy,
@@ -250,14 +345,66 @@ private fun LoginScreen(
                 },
             )
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { onLogin(matricula.trim(), password) }, enabled = matricula.isNotBlank() && password.isNotBlank() && !busy && apiConfigured) {
-                Text(if (busy) "Entrando…" else "Entrar")
+            Button(
+                onClick = { onLogin(matricula.trim(), password) },
+                enabled = matricula.isNotBlank() && password.isNotBlank() && !busy && apiConfigured && online,
+            ) {
+                Text(
+                    when {
+                        busy -> "Entrando…"
+                        !online -> "Conecte-se para entrar"
+                        else -> "Entrar"
+                    },
+                )
+            }
+            TextButton(
+                onClick = { showPasswordHelp = true },
+                enabled = !busy,
+            ) {
+                Text("Esqueci minha senha")
             }
         }
+
         if (notice.isNotBlank()) {
             Spacer(Modifier.height(16.dp))
-            Text(notice, color = MaterialTheme.colorScheme.error)
+            FeedbackMessage(notice, noticeIsError, supportCode)
         }
+    }
+}
+
+@Composable
+private fun FeedbackMessage(
+    text: String,
+    isError: Boolean,
+    supportCode: String?,
+) {
+    if (text.isBlank()) return
+    var showSupportDetails by remember(text, supportCode) { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = text,
+            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (isError && !supportCode.isNullOrBlank()) {
+            TextButton(onClick = { showSupportDetails = true }) {
+                Text("Detalhes para suporte")
+            }
+        }
+    }
+
+    if (showSupportDetails && !supportCode.isNullOrBlank()) {
+        AlertDialog(
+            onDismissRequest = { showSupportDetails = false },
+            title = { Text("Informação para suporte") },
+            text = {
+                Text("Código: $supportCode\nInforme esse código ao administrador. Não compartilhe sua senha.")
+            },
+            confirmButton = {
+                TextButton(onClick = { showSupportDetails = false }) { Text("Fechar") }
+            },
+        )
     }
 }
 
@@ -270,6 +417,8 @@ private fun RouteListScreen(
     online: Boolean,
     busy: Boolean,
     notice: String,
+    noticeIsError: Boolean,
+    supportCode: String?,
     onSync: () -> Unit,
     onOpen: (RouteEntity) -> Unit,
     onSignOut: () -> Unit,
@@ -285,7 +434,7 @@ private fun RouteListScreen(
         }
         if (notice.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
-            Text(notice)
+            FeedbackMessage(notice, noticeIsError, supportCode)
         }
         Spacer(Modifier.height(12.dp))
         if (routes.isEmpty()) {
@@ -318,6 +467,8 @@ private fun RouteDetailScreen(
     online: Boolean,
     busy: Boolean,
     notice: String,
+    noticeIsError: Boolean,
+    supportCode: String?,
     onBack: () -> Unit,
     onRecord: (String, String?, String?, String?) -> Unit,
     onRespondChange: (ChangeEntity, Boolean) -> Unit,
@@ -388,8 +539,49 @@ private fun RouteDetailScreen(
         }
         if (notice.isNotBlank()) {
             Spacer(Modifier.height(12.dp))
-            Text(notice)
+            FeedbackMessage(notice, noticeIsError, supportCode)
         }
+    }
+}
+
+private fun Throwable.toFriendlyMessage(fallback: String): String {
+    val backendError = this as? BackendException ?: return fallback
+    val code = backendError.diagnosticCode
+
+    return when {
+        code == "AUTH_MATRICULA_FORMATO_INVALIDO" ->
+            "Confira a matrícula. Use OP seguido de hífen e quatro números, por exemplo OP-1000."
+        code == "AUTH_SENHA_VAZIA" ->
+            "Digite sua senha para continuar."
+        code == "AUTH_LOGIN_INVALID_CREDENTIALS" || code == "AUTH_LOGIN_HTTP_400" ->
+            "Matrícula ou senha não conferem. Confira os dados; se continuarem corretos, peça ao administrador para gerar ou repor seu acesso em Acessos."
+        code == "MOBILE_COLLABORATOR_NOT_LINKED" ->
+            "Seu acesso ainda não está vinculado a um colaborador ativo. Peça ao administrador para conferir seu cadastro em Acessos."
+        code == "AUTH_MFA_VERIFY_HTTP_400" ->
+            "O código não foi aceito ou expirou. Confira o autenticador e tente com o código mais recente."
+        code.contains("_NETWORK_") ->
+            "Não foi possível conectar ao servidor. Confira a internet e tente novamente."
+        backendError.statusCode == 429 || code.endsWith("_HTTP_429") ->
+            "Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente."
+        backendError.statusCode == 401 || code.startsWith("AUTH_SESSION") ->
+            "Sua sessão expirou. Entre novamente para continuar."
+        backendError.statusCode == 403 ->
+            "Este acesso ainda não está liberado. Peça ao administrador para conferir a matrícula e o vínculo no painel."
+        backendError.statusCode >= 500 ->
+            "O serviço está indisponível no momento. Tente novamente em alguns minutos."
+        code.startsWith("CONFIG_") ->
+            "Este aplicativo não conseguiu conectar ao serviço. Peça ao administrador uma versão atualizada."
+        code == "EVENT_NOTE_REQUIRED" ->
+            "Descreva a ocorrência antes de registrar."
+        code == "EVENT_POINT_REQUIRED" ->
+            "Selecione um ponto da rota antes de registrar a passagem."
+        code == "ROUTE_NOT_FOUND_LOCAL" ->
+            "Esta rota não está disponível no aparelho. Sincronize as rotas e tente novamente."
+        code == "ROUTE_ACTION_STATE_INVALID" ->
+            "Esta ação não está disponível no estado atual da rota. Sincronize e tente novamente."
+        code.startsWith("SYNC_") ->
+            "Não foi possível concluir a sincronização. Os registros locais foram mantidos; tente novamente."
+        else -> fallback
     }
 }
 

@@ -1,22 +1,20 @@
 # Diagnósticos do aplicativo Android
 
-As mensagens de falha começam com um identificador entre colchetes. Informe esse identificador, o HTTP e o endpoint ao relatar um problema. O aplicativo não registra nem exibe senha ou token de sessão.
+O app apresenta primeiro uma mensagem simples, com a ação recomendada. Quando necessário, a pessoa pode tocar em **Detalhes para suporte** para mostrar apenas o código de diagnóstico. A interface não exibe endpoint, resposta bruta do servidor, senha ou token.
 
-| Identificador | Significado e correção inicial |
+| Código | Orientação ao usuário |
 | --- | --- |
-| `AUTH_LOGIN_INVALID_CREDENTIALS` | O Auth recusou matrícula/senha. Use a matrícula completa `OP-WXYZ`; confirme se o colaborador está ativo e use **Criar/Repor acesso móvel** no cadastro administrativo. |
-| `AUTH_LOGIN_HTTP_400` | O Auth recusou o pedido com HTTP 400. A mensagem também mostra `error_code`, `msg`/`message` e o endpoint quando o servidor os fornece. |
-| `AUTH_MFA_STATUS_METHOD_NOT_ALLOWED` | Método HTTP incompatível ao consultar o estado do MFA. Conferir endpoint e método apresentados. |
-| `MOBILE_COLLABORATOR_NOT_LINKED` | Login Auth ocorreu, mas falta vínculo com um colaborador ativo. Provisionar o acesso no painel administrativo. |
-| `SYNC_PULL_HTTP_<status>` | Erro ao baixar rotas e dados do colaborador; conferir o código e o detalhe devolvidos pela RPC `mobile_pull`. |
-| `SYNC_PUSH_HTTP_<status>` | Erro ao enviar eventos pendentes; conferir o detalhe da RPC `mobile_push_events`. |
-| `SYNC_RESPOND_CHANGE_HTTP_<status>` | Erro ao responder uma alteração de rota; conferir a RPC `mobile_respond_change`. |
-| `<OPERAÇÃO>_METHOD_NOT_ALLOWED` | O servidor rejeitou o método; a mensagem informa método, endpoint e, se enviado, cabeçalho `Allow`. |
-| `<OPERAÇÃO>_NETWORK_TIMEOUT` | O servidor não respondeu dentro do limite de tempo. |
-| `<OPERAÇÃO>_NETWORK_DNS` | O endereço não foi localizado; verificar `SUPABASE_URL` e a conexão. |
-| `<OPERAÇÃO>_NETWORK_TLS` | Falha ao estabelecer HTTPS. |
-| `<OPERAÇÃO>_NETWORK_CONNECT` / `<OPERAÇÃO>_NETWORK_IO` | Falha de conexão ou leitura da resposta. |
-| `CONFIG_BACKEND_NAO_CONFIGURADO` / `CONFIG_SUPABASE_URL_INVALIDA` | Configuração ausente ou URL inválida no build. |
-| `BACKEND_RESPONSE_INVALID_JSON` | O servidor respondeu em formato diferente do JSON esperado. |
+| `AUTH_LOGIN_INVALID_CREDENTIALS` / `AUTH_LOGIN_HTTP_400` | Confira matrícula e senha. Se estiverem corretas, peça ao administrador para gerar ou repor seu acesso na página **Acessos**. |
+| `AUTH_MATRICULA_FORMATO_INVALIDO` | Informe a matrícula no formato `OP-1000`: prefixo OP, hífen e quatro números. |
+| `AUTH_SENHA_VAZIA` | Digite a senha para continuar. |
+| `MOBILE_COLLABORATOR_NOT_LINKED` | Peça ao administrador para conferir se o acesso está vinculado a um colaborador ativo em **Acessos**. |
+| `AUTH_MFA_VERIFY_HTTP_400` | Confira o código atual do aplicativo autenticador e tente novamente. |
+| `<OPERAÇÃO>_NETWORK_TIMEOUT`, `_NETWORK_DNS`, `_NETWORK_TLS`, `_NETWORK_CONNECT`, `_NETWORK_IO` | Confira a internet e tente novamente. A tela mantém os dados locais. |
+| `<OPERAÇÃO>_HTTP_429` | Aguarde alguns minutos antes de tentar de novo. |
+| `<OPERAÇÃO>_HTTP_5xx` | O serviço está temporariamente indisponível; tente mais tarde. |
+| `SYNC_PULL_HTTP_<status>` / `SYNC_PUSH_HTTP_<status>` | A sincronização não foi concluída. Os registros locais permanecem guardados; tente novamente. |
+| `SYNC_RESPOND_CHANGE_HTTP_<status>` | A resposta não foi confirmada. Confira a conexão e tente novamente. |
+| `CONFIG_BACKEND_NAO_CONFIGURADO` / `CONFIG_SUPABASE_URL_INVALIDA` | Peça ao administrador uma versão conectada do APK. |
+| `BACKEND_RESPONSE_INVALID_JSON` | O serviço respondeu de forma inesperada. Tente novamente e, se persistir, informe o código de diagnóstico ao administrador. |
 
-Para um HTTP 400 ao entrar, verifique primeiro se a matrícula está no formato `OP-WXYZ`, se o status está ativo e se existe conta Auth vinculada. A mensagem inclui o identificador da operação, por exemplo `AUTH_LOGIN_HTTP_400`, seguido do endpoint e do código/motivo do servidor quando disponíveis.
+O aplicativo não oferece redefinição por e-mail porque a matrícula é associada a um endereço interno sem caixa postal. O administrador gera ou repõe a senha provisória pela página **Acessos → Colaboradores do transporte** e deve entregá-la por um canal seguro. Nunca informe a senha ou o token ao suporte.

@@ -24,6 +24,17 @@ fun backendConfig(name: String, viteName: String): String {
 
 val supabaseUrl = backendConfig("SUPABASE_URL", "VITE_SUPABASE_URL")
 val supabasePublishableKey = backendConfig("SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY")
+val parsedSupabaseUri = runCatching { java.net.URI(supabaseUrl) }.getOrNull()
+val supabaseUrlIsValid = parsedSupabaseUri?.let {
+    it.scheme == "https" && !it.host.isNullOrBlank()
+} == true
+
+if (!supabaseUrlIsValid) {
+    throw GradleException("Configure SUPABASE_URL com uma URL HTTPS válida antes de gerar o APK conectado.")
+}
+if (supabasePublishableKey.isBlank()) {
+    throw GradleException("Configure SUPABASE_PUBLISHABLE_KEY antes de gerar o APK conectado.")
+}
 
 android {
     namespace = "br.com.lacmar.rotaemsintonia"
@@ -33,8 +44,8 @@ android {
         applicationId = "br.com.lacmar.rotaemsintonia"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         buildConfigField("String", "SUPABASE_URL", JsonOutput.toJson(supabaseUrl))
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", JsonOutput.toJson(supabasePublishableKey))
     }
