@@ -185,19 +185,22 @@ export const listCollaborators = createServerFn({ method: "GET" })
   .middleware([requireAdministrator])
   .handler(async ({ context }) => {
     setResponseHeader("Cache-Control", "no-store");
-    const [collaborators, routes, events] = await Promise.all([
+    const [collaborators, routes, events, links] = await Promise.all([
       context.supabase.from("collaborators").select("id,name,matricula,phone,status").order("name"),
       context.supabase.from("routes").select("collaborator_id,status"),
       context.supabase.from("route_events").select("collaborator_id"),
+      context.supabase.from("collaborator_accounts").select("collaborator_id"),
     ]);
-    if (collaborators.error || routes.error || events.error)
+    if (collaborators.error || routes.error || events.error || links.error)
       throw new Error("INTERNAL: Não foi possível consultar os colaboradores.");
+    const mobileAccessIds = new Set((links.data ?? []).map((link) => link.collaborator_id));
     return (collaborators.data ?? []).map((collaborator) => ({
       ...collaborator,
       status: collaborator.status === "ativo" ? ("ativo" as const) : ("inativo" as const),
       hasHistory:
         events.data?.some((event) => event.collaborator_id === collaborator.id) === true ||
         routes.data?.some((route) => route.collaborator_id === collaborator.id) === true,
+      mobileAccessReady: mobileAccessIds.has(collaborator.id),
     }));
   });
 
