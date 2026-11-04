@@ -16,6 +16,7 @@ type MobileProvisionResult =
   | { ok: true; matricula: string; message: string; temporaryPassword?: string }
   | { ok: false; matricula: string; message: string };
 
+// Use a fresh UUID per account so credentials meet common Auth rules without sharing passwords.
 function createTemporaryMobilePassword(): string {
   return `Rt!${crypto.randomUUID().replace(/-/g, "")}a9`;
 }
