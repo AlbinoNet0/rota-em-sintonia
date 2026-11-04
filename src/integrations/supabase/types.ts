@@ -315,6 +315,8 @@ export type Database = {
       }
       routes: {
         Row: {
+          archived_at: string | null
+          archived_by: string | null
           code: string
           collaborator_id: string | null
           finished_at: string | null
@@ -330,6 +332,8 @@ export type Database = {
           version: number
         }
         Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
           code: string
           collaborator_id?: string | null
           finished_at?: string | null
@@ -345,6 +349,8 @@ export type Database = {
           version?: number
         }
         Update: {
+          archived_at?: string | null
+          archived_by?: string | null
           code?: string
           collaborator_id?: string | null
           finished_at?: string | null
@@ -424,6 +430,8 @@ export type Database = {
       }
       vehicles: {
         Row: {
+          archived_at: string | null
+          archived_by: string | null
           capacity: string
           id: string
           model: string
@@ -432,6 +440,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
           capacity?: string
           id: string
           model?: string
@@ -440,6 +450,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          archived_at?: string | null
+          archived_by?: string | null
           capacity?: string
           id?: string
           model?: string
@@ -455,6 +467,14 @@ export type Database = {
     }
     Functions: {
       account_mfa_satisfied: { Args: never; Returns: boolean }
+      admin_set_route_archived: {
+        Args: { _archived: boolean; _route_id: string }
+        Returns: Json
+      }
+      admin_set_vehicle_archived: {
+        Args: { _archived: boolean; _vehicle_id: string }
+        Returns: Json
+      }
       admin_assign_route: {
         Args: {
           _collaborator_id: string
