@@ -27,6 +27,11 @@ data class RouteEntity(
     val version: Int,
     val vehiclePlate: String?,
     val scheduledAt: String? = null,
+    val parentCode: String? = null,
+    val parentName: String? = null,
+    val subrouteId: String? = null,
+    val subrouteName: String? = null,
+    val weekday: Int? = null,
 )
 
 @Entity(
@@ -44,6 +49,8 @@ data class PointEntity(
     val address: String,
     val lat: Double?,
     val lng: Double?,
+    val arrivalTime: String? = null,
+    val departureTime: String? = null,
 )
 
 @Entity(tableName = "route_changes", primaryKeys = ["userId", "id"], indices = [Index(value = ["userId", "routeId"])])
@@ -217,7 +224,7 @@ interface RouteTrackPointDao {
 
 @Database(
     entities = [CollaboratorEntity::class, RouteEntity::class, PointEntity::class, ChangeEntity::class, OutboxEventEntity::class, RouteTrackingEntity::class, RouteTrackPointEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -246,10 +253,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE `routes` ADD COLUMN `parentCode` TEXT")
+                database.execSQL("ALTER TABLE `routes` ADD COLUMN `parentName` TEXT")
+                database.execSQL("ALTER TABLE `routes` ADD COLUMN `subrouteId` TEXT")
+                database.execSQL("ALTER TABLE `routes` ADD COLUMN `subrouteName` TEXT")
+                database.execSQL("ALTER TABLE `routes` ADD COLUMN `weekday` INTEGER")
+                database.execSQL("ALTER TABLE `route_points` ADD COLUMN `arrivalTime` TEXT")
+                database.execSQL("ALTER TABLE `route_points` ADD COLUMN `departureTime` TEXT")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "rota-mobile.db")
                 .addMigrations(MIGRATION_1_2)
                 .addMigrations(MIGRATION_2_3)
+                .addMigrations(MIGRATION_3_4)
                 .build()
     }
 }

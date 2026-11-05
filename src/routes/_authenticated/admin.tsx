@@ -1,5 +1,5 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Users, Truck, Route as RouteIcon, BarChart3, Smartphone, Menu, X } from "lucide-react";
+import { LayoutDashboard, Users, Truck, Route as RouteIcon, BarChart3, Smartphone, Menu, X, MapPinned, Waypoints } from "lucide-react";
 import { useState } from "react";
 import { readAccountAccess } from "@/lib/accounts.functions";
 import { permitsAdministration } from "@/lib/account-schema";
@@ -31,6 +31,8 @@ const nav = [
   { to: "/admin/colaboradores", label: "Colaboradores", icon: Users },
   { to: "/admin/veiculos", label: "Veículos", icon: Truck },
   { to: "/admin/rotas", label: "Rotas e atribuições", icon: RouteIcon },
+  { to: "/admin/roteiros", label: "Rotas e sub-rotas", icon: Waypoints },
+  { to: "/admin/unidades", label: "Unidades", icon: MapPinned },
   { to: "/admin/relatorios", label: "Relatórios", icon: BarChart3 },
   { to: "/admin/contas", label: "Acessos", icon: Users },
 ] as const;

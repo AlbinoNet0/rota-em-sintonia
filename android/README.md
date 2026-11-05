@@ -47,14 +47,14 @@ O workflow compila assembleDebug e publica app-debug.apk como artifact por 14 di
 
 O APK debug serve para testes por instalação direta. Distribuição pública exige keystore própria e assinatura configurada em secrets, além de revisão do fluxo MFA.
 
-## Rotas periódicas e visitas às unidades
+## Rotas, sub-rotas e visitas às unidades
 
-- O administrador configura a periodicidade diária ou os dias da semana, a data inicial/final e o horário na definição da rota.
-- O servidor materializa as próximas duas semanas como execuções datadas, com IDs próprios; a criação é idempotente e ocorre quando o painel atualiza ou o aplicativo sincroniza.
-- O APK recebe as execuções atribuídas ao colaborador e mostra a data e o horário previstos.
-- Em cada unidade, o colaborador usa o mesmo botão: primeiro **Marcar chegada**, depois **Marcar saída**. A próxima unidade só fica disponível depois da saída anterior.
-- O Android pede permissão de localização no momento da primeira marcação. Cada chegada e saída grava coordenadas, precisão e horário no outbox local; o servidor valida a ordem e só confirma os eventos com posição recebida.
-- A rota só pode ser finalizada depois que todas as unidades tiverem chegada e saída. O painel mostra os dois eventos separados, com horário, coordenadas e atalho para o mapa.
+- No painel, cada rota principal (identificador RT e apelido) pode conter várias sub-rotas. A atribuição da rota vira o padrão para as sub-rotas; uma sub-rota pode receber um colaborador próprio. Alterar a rota atualiza somente as sub-rotas que herdam essa atribuição.
+- Cada sub-rota define os dias de segunda a sábado, período de validade, unidades em ordem e horários previstos. A primeira unidade tem só horário de saída, a última só horário de chegada e as intermediárias têm chegada e saída.
+- O servidor materializa as próximas duas semanas como execuções datadas, com IDs próprios. O APK agrupa as sub-rotas por dia e só permite iniciar a execução na data programada. Uma execução que já começou permanece disponível para continuar, inclusive se passar da meia-noite.
+- Na sub-rota, **Iniciar rota** registra a saída da primeira unidade. Nas unidades intermediárias, o colaborador marca chegada e saída. Na unidade final, marca somente a chegada. Para finalizar, todas as marcações previstas devem estar registradas.
+- Rotas periódicas antigas continuam usando chegada e saída em cada unidade. O Android registra as marcações no outbox local com coordenadas, precisão e horário; o servidor valida a ordem e confirma os eventos.
+- Alterações de unidades, sequência e horários criam novas versões somente para execuções futuras ainda sem eventos; rotas iniciadas ou finalizadas preservam seus pontos de auditoria.
 
 O painel e o APK compartilham as mesmas rotas e eventos no Supabase. A chave `service_role` nunca deve ser incluída no aplicativo. O código Android está integrado à branch `main`. Para compilar manualmente, abra **Actions → Android debug APK → Run workflow**, selecione `main` e baixe o artifact `rota-em-sintonia-debug-apk` ao concluir.
 

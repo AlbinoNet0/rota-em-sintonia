@@ -64,6 +64,20 @@
       "when": 1793819659932,
       "tag": "0008_admin_archival_and_point_geofence",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793831446000,
+      "tag": "0009_route_display_number",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793886115389,
+      "tag": "0010_units_and_subroutes",
+      "breakpoints": true
     }
   ]
 }
