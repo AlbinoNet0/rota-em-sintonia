@@ -33,7 +33,9 @@ function Detail() {
   const [trackError, setTrackError] = useState("");
   if (!route && loading) return <p className="text-sm text-muted-foreground">Carregando rota…</p>;
   if (!route) return <><Button asChild variant="ghost"><Link to="/admin/rotas"><ArrowLeft />Voltar às rotas</Link></Button><EmptyState title="Rota não encontrada" /></>;
-  const events = state.events.filter((e) => e.routeId === id && (e.sync === "enviado" || e.sync === "confirmado"));
+  const events = state.events.filter(
+    (e) => e.routeId === id && (e.sync === "enviado" || e.sync === "confirmado"),
+  );
   const operationalEvents = events.filter((e) => e.type !== "localizacao");
   const changes = state.changes.filter((c) => c.routeId === id);
   const pending = changes.some((c) => ["criada", "transmitida", "recebida"].includes(c.status));
@@ -60,7 +62,11 @@ function Detail() {
         if (current) setTrackEvents(loadedEvents);
       })
       .catch(() => {
-        if (current) setTrackError("Não foi possível carregar o percurso GPS. Atualize a página ou tente novamente.");
+        if (current) {
+          setTrackError(
+            "Não foi possível carregar o percurso GPS. Atualize a página ou tente novamente.",
+          );
+        }
       })
       .finally(() => {
         if (current) setTrackLoading(false);
@@ -79,7 +85,12 @@ function Detail() {
       ["Início confirmado", fmtDateTime(route.startedAt)],
       ["Tempo de execução", route.finishedAt ? fmtDuration(route.startedAt, route.finishedAt) : route.status === "em_andamento" ? `${fmtDuration(route.startedAt, new Date().toISOString())} (parcial)` : "Não concluída"],
     ].map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold">{value}</dd></div>)}</dl>
-    <RouteTrackAnalysis route={route} events={[...events, ...trackEvents]} trackLoading={trackLoading} trackError={trackError} />
+    <RouteTrackAnalysis
+      route={route}
+      events={[...events, ...trackEvents]}
+      trackLoading={trackLoading}
+      trackError={trackError}
+    />
     <div className="grid gap-8 xl:grid-cols-[1fr_1.3fr]">
       <section><h2 className="text-lg font-bold">Sequência vigente <span className="text-sm font-normal text-muted-foreground">· versão {route.version}</span></h2><ol className="mt-4">{route.points.map((point, index) => {
         const arrival = events.find((e) => e.type === "chegada_unidade" && e.pointId === point.id);

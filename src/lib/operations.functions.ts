@@ -63,7 +63,13 @@ export const loadOperations = createServerFn({ method: "GET" })
       s.from("vehicles").select("id,plate,model,capacity,status,archived_at").order("plate"),
       s.from("routes").select("id,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at").order("code"),
       s.from("route_points").select("id,route_id,route_version,position,name,address,lat,lng"),
-      s.from("route_events").select("id,route_id,collaborator_id,event_type,point_id,note,category,lat,lng,accuracy,occurred_at,received_at").neq("event_type", "localizacao").order("occurred_at"),
+      s
+        .from("route_events")
+        .select(
+          "id,route_id,collaborator_id,event_type,point_id,note,category,lat,lng,accuracy,occurred_at,received_at",
+        )
+        .neq("event_type", "localizacao")
+        .order("occurred_at"),
       s.from("route_changes").select("id,route_id,description,new_points,status,expires_at,created_at,responded_at").order("created_at"),
       s.from("route_schedules").select("id,route_id,weekdays,starts_on,ends_on,scheduled_time,time_zone,active"),
     ]);
@@ -97,7 +103,13 @@ export const loadRouteTrack = createServerFn({ method: "GET" })
     if (route.status !== "finalizada" || !route.started_at || !route.finished_at) return [];
 
     const duration = Date.parse(route.finished_at) - Date.parse(route.started_at);
-    if (!Number.isFinite(duration) || duration < 0 || duration > routeTrackMaximumDurationMs) return [];
+    if (
+      !Number.isFinite(duration) ||
+      duration < 0 ||
+      duration > routeTrackMaximumDurationMs
+    ) {
+      return [];
+    }
 
     const events: OpEvent[] = [];
     for (let offset = 0; ; offset += routeTrackPageSize) {
@@ -112,20 +124,28 @@ export const loadRouteTrack = createServerFn({ method: "GET" })
       if (error) throw new Error("INTERNAL: Não foi possível carregar as posições GPS da rota.");
 
       const rows = page ?? [];
-      events.push(...rows.flatMap((event) => {
-        if (event.lat == null || event.lng == null) return [];
-        return [{
-          id: event.id,
-          routeId: event.route_id,
-          collaboratorId: event.collaborator_id,
-          type: "localizacao" as const,
-          pointId: event.point_id ?? undefined,
-          coords: { lat: event.lat, lng: event.lng, acc: event.accuracy == null ? -1 : Math.ceil(event.accuracy) },
-          createdAt: event.occurred_at,
-          sync: "confirmado" as const,
-          confirmedAt: event.received_at,
-        }];
-      }));
+      events.push(
+        ...rows.flatMap((event) => {
+          if (event.lat == null || event.lng == null) return [];
+          return [
+            {
+              id: event.id,
+              routeId: event.route_id,
+              collaboratorId: event.collaborator_id,
+              type: "localizacao" as const,
+              pointId: event.point_id ?? undefined,
+              coords: {
+                lat: event.lat,
+                lng: event.lng,
+                acc: event.accuracy == null ? -1 : Math.ceil(event.accuracy),
+              },
+              createdAt: event.occurred_at,
+              sync: "confirmado" as const,
+              confirmedAt: event.received_at,
+            },
+          ];
+        }),
+      );
       if (rows.length < routeTrackPageSize) break;
     }
     return events;
