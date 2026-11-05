@@ -317,9 +317,9 @@ export type Database = {
         Row: {
           archived_at: string | null
           archived_by: string | null
-          display_number: number
           code: string
           collaborator_id: string | null
+          display_number: number
           finished_at: string | null
           id: string
           name: string
@@ -335,9 +335,9 @@ export type Database = {
         Insert: {
           archived_at?: string | null
           archived_by?: string | null
-          display_number?: never
           code: string
           collaborator_id?: string | null
+          display_number?: never
           finished_at?: string | null
           id: string
           name: string
@@ -353,9 +353,9 @@ export type Database = {
         Update: {
           archived_at?: string | null
           archived_by?: string | null
-          display_number?: never
           code?: string
           collaborator_id?: string | null
+          display_number?: never
           finished_at?: string | null
           id?: string
           name?: string
@@ -377,17 +377,17 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "routes_vehicle_id_fkey"
-            columns: ["vehicle_id"]
-            isOneToOne: false
-            referencedRelation: "vehicles"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "routes_schedule_id_fkey"
             columns: ["schedule_id"]
             isOneToOne: false
             referencedRelation: "route_schedules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "routes_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
             referencedColumns: ["id"]
           },
         ]
@@ -469,15 +469,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _materialize_route_occurrences: {
+        Args: { _days?: number }
+        Returns: number
+      }
       account_mfa_satisfied: { Args: never; Returns: boolean }
-      admin_set_route_archived: {
-        Args: { _archived: boolean; _route_id: string }
-        Returns: Json
-      }
-      admin_set_vehicle_archived: {
-        Args: { _archived: boolean; _vehicle_id: string }
-        Returns: Json
-      }
       admin_assign_route: {
         Args: {
           _collaborator_id: string
@@ -491,17 +487,6 @@ export type Database = {
         Returns: undefined
       }
       admin_materialize_route_occurrences: { Args: never; Returns: number }
-      admin_save_route_schedule: {
-        Args: {
-          _active: boolean
-          _ends_on: string | null
-          _route_id: string
-          _scheduled_time: string
-          _starts_on: string
-          _weekdays: number[]
-        }
-        Returns: Json
-      }
       admin_save_route: {
         Args: {
           _code: string
@@ -510,6 +495,25 @@ export type Database = {
           _name: string
           _points: Json
         }
+        Returns: Json
+      }
+      admin_save_route_schedule: {
+        Args: {
+          _active: boolean
+          _ends_on: string
+          _route_id: string
+          _scheduled_time: string
+          _starts_on: string
+          _weekdays: number[]
+        }
+        Returns: Json
+      }
+      admin_set_route_archived: {
+        Args: { _archived: boolean; _route_id: string }
+        Returns: Json
+      }
+      admin_set_vehicle_archived: {
+        Args: { _archived: boolean; _vehicle_id: string }
         Returns: Json
       }
       has_role: {
