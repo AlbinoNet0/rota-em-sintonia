@@ -259,7 +259,7 @@ function Overview() {
                   return (
                     <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                       <span className="min-w-0 text-muted-foreground">
-                        <span className="font-semibold text-foreground">{typeLabel[event.type]}</span>
+                        <span className="font-semibold text-foreground">{typeLabel[event.type as keyof typeof typeLabel] ?? event.type}</span>
                         {" · "}
                         {route?.code ?? "Rota indisponível"}
                         {" · "}

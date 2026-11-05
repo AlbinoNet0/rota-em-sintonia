@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 
 export const Route = createFileRoute("/_authenticated/admin/rotas/")({ head: () => pageHead("Rotas e atribuições", "Definição de rotas, sequência de pontos e atribuição de colaboradores e veículos."), component: RoutesPage });
 type Periodicity = "none" | "daily" | "weekly";
-type Form = { id?: string; scheduleId?: string; code: string; name: string; points: Point[]; version?: number; periodicity: Periodicity; weekdays: number[]; startsOn: string; endsOn: string; scheduledTime: string };
+type Form = { id?: string; scheduleId?: string | undefined; code: string; name: string; points: Point[]; version?: number; periodicity: Periodicity; weekdays: number[]; startsOn: string; endsOn: string; scheduledTime: string };
 const weekdayLabels = [{ day: 1, label: "Seg" }, { day: 2, label: "Ter" }, { day: 3, label: "Qua" }, { day: 4, label: "Qui" }, { day: 5, label: "Sex" }, { day: 6, label: "Sáb" }, { day: 7, label: "Dom" }];
 function todayLocal() { return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date()); }
 function scheduledDateLabel(value: string) { return new Date(value).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }); }
