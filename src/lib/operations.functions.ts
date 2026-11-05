@@ -91,7 +91,9 @@ const routeTrackMaximumDurationMs = 8 * 60 * 60 * 1000;
 
 export const loadRouteTrack = createServerFn({ method: "GET" })
   .middleware([requireAdministrator])
-  .inputValidator((input: unknown) => z.object({ routeId: id }).parse(input))
+  .inputValidator((input: unknown) =>
+    z.object({ routeId: id }).parse(input),
+  )
   .handler(async ({ context, data }) => {
     setResponseHeader("Cache-Control", "no-store");
     const { data: route, error: routeError } = await context.supabase
@@ -103,13 +105,7 @@ export const loadRouteTrack = createServerFn({ method: "GET" })
     if (route.status !== "finalizada" || !route.started_at || !route.finished_at) return [];
 
     const duration = Date.parse(route.finished_at) - Date.parse(route.started_at);
-    if (
-      !Number.isFinite(duration) ||
-      duration < 0 ||
-      duration > routeTrackMaximumDurationMs
-    ) {
-      return [];
-    }
+    if (!Number.isFinite(duration) || duration < 0 || duration > routeTrackMaximumDurationMs) return [];
 
     const events: OpEvent[] = [];
     for (let offset = 0; ; offset += routeTrackPageSize) {

@@ -85,9 +85,7 @@ function distanceInMeters(a: { lat: number; lng: number }, b: { lat: number; lng
   const dLng = radians(b.lng - a.lng);
   const lat1 = radians(a.lat);
   const lat2 = radians(b.lat);
-  const value =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  const value = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
   const safeValue = Math.max(0, Math.min(1, value));
   return 6371000 * 2 * Math.atan2(Math.sqrt(safeValue), Math.sqrt(1 - safeValue));
 }
@@ -132,7 +130,8 @@ function formatTime(value?: string) {
 }
 
 function Marker({ point }: { point: PlottedCoordinate }) {
-  const color = point.marker === "start" ? "#16875B" : point.marker === "finish" ? "#D64646" : "#D18A16";
+  const color =
+    point.marker === "start" ? "#16875B" : point.marker === "finish" ? "#D64646" : "#D18A16";
   return (
     <g>
       <circle cx={point.x} cy={point.y} r="15" fill="white" opacity="0.95" />
@@ -184,7 +183,8 @@ export function RouteTrackAnalysis({
   const finishEvent = events.find((event) => event.type === "finalizacao");
   const startedAt = route.startedAt ?? startEvent?.createdAt;
   const finishedAt = route.finishedAt ?? finishEvent?.createdAt;
-  const durationMs = startedAt && finishedAt ? Date.parse(finishedAt) - Date.parse(startedAt) : null;
+  const durationMs =
+    startedAt && finishedAt ? Date.parse(finishedAt) - Date.parse(startedAt) : null;
   const exceededLimit = durationMs != null && durationMs > MAX_ROUTE_DURATION_MS;
 
   const trace = useMemo(() => {
@@ -290,8 +290,8 @@ export function RouteTrackAnalysis({
     <section className="mt-8 border-t pt-6">
       <h2 className="text-lg font-bold">Trajeto GPS e indicadores da execução</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        O painel monta o mapa com as posições enviadas pelo APK. A linha é uma estimativa GNSS e
-        não representa uma confirmação exata de cada rua.
+        O painel monta o mapa com as posições enviadas pelo APK. A linha é uma estimativa GNSS e não
+        representa uma confirmação exata de cada rua.
       </p>
 
       {trackLoading ? (
@@ -307,13 +307,13 @@ export function RouteTrackAnalysis({
         </div>
       ) : durationMs == null || !Number.isFinite(durationMs) || durationMs < 0 ? (
         <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-50 p-4 text-sm text-amber-950">
-          A visualização do percurso não foi gerada porque o sistema não conseguiu confirmar o
-          tempo total da rota para verificar o limite de 8 horas.
+          A visualização do percurso não foi gerada porque o sistema não conseguiu confirmar o tempo
+          total da rota para verificar o limite de 8 horas.
         </div>
       ) : exceededLimit ? (
         <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-50 p-4 text-sm text-amber-950">
-          A visualização do percurso não foi gerada porque a execução durou {formatDuration(durationMs)}
-          e ultrapassou o limite de 8 horas.
+          A visualização do percurso não foi gerada porque a execução durou{" "}
+          {formatDuration(durationMs)} e ultrapassou o limite de 8 horas.
         </div>
       ) : (
         <>
