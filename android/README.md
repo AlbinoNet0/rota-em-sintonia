@@ -64,7 +64,9 @@ O painel e o APK compartilham as mesmas rotas e eventos no Supabase. A chave `se
 - A marcação de chegada pausa a coleta contínua; a marcação de saída retoma. As coordenadas das marcações continuam registradas como âncoras do percurso.
 - A duração limite é de 8 horas desde o início, contando as pausas nas unidades. Ao ultrapassar o limite, o serviço encerra a coleta e o app não mostra o traçado final.
 - As posições ficam no Room local sem envio por ponto. Após a finalização, o sincronizador combina os eventos e as posições em blocos de até 200. Cada posição mantém seu UUID e estado local, permitindo retomar o envio após falha de rede sem duplicá-la no servidor.
-- A tela da rota concluída desenha a linha GPS e identifica início, unidades e fim. A visualização é vetorial e funciona offline; este APK ainda não inclui uma camada de ruas ou blocos de mapa.
+- Depois de finalizar, a rota sai da lista operacional e abre a aba **Histórico**, acessível pelo ícone quadrado de documento no canto inferior esquerdo. O histórico mostra somente a contagem de rotas finalizadas e, para cada uma, o identificador RT e o nome.
+- O painel administrativo reconstrói o mapa a partir dos pontos GPS sincronizados e apresenta duração, distância GNSS estimada, qualidade das posições, permanência por unidade e marcações além de 50 m do ponto previsto. As posições são carregadas sob demanda, em páginas de até 1.000 registros, ao abrir uma rota finalizada; isso evita aumentar a carga inicial do painel com os trajetos de todas as rotas. Não depende de um PNG enviado pelo celular; os pontos estruturados continuam sendo a fonte dos indicadores.
+- A visualização do percurso só é exibida em rotas finalizadas com duração de até 8 horas. O mapa usa os pontos observados e não faz ajuste automático para a rua mais próxima, então o traçado é uma estimativa e pode refletir oscilações do GPS.
 
 
 ## Configuração do APK

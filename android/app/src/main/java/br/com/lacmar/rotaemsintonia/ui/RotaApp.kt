@@ -10,20 +10,26 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -40,12 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -67,7 +68,6 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.math.cos
 
 private data class PendingVisitAction(val routeId: String, val type: String, val pointId: String)
 
@@ -82,6 +82,7 @@ fun RotaApp() {
     var session by remember { mutableStateOf(graph.sessionStore.read()) }
     var mfaPrompt by remember { mutableStateOf<MfaPrompt?>(null) }
     var selectedRouteId by remember { mutableStateOf<String?>(null) }
+    var showHistory by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var noticeIsError by remember { mutableStateOf(false) }
@@ -138,10 +139,14 @@ fun RotaApp() {
                     "inicio" -> "Rota iniciada. O percurso é salvo no aparelho a cada 10 segundos; a coleta pausa na chegada e retoma na saída."
                     "chegada_unidade" -> "Chegada registrada. A coleta do percurso ficará pausada até marcar a saída."
                     "saida_unidade" -> "Saída registrada. A coleta do percurso foi retomada."
-                    "finalizacao" -> if (online) "Rota finalizada. As posições do percurso serão enviadas em blocos." else "Rota finalizada. As posições ficaram salvas e serão enviadas em blocos quando houver internet."
+                    "finalizacao" -> if (online) "Rota finalizada e movida para o Histórico. As posições do percurso serão enviadas em blocos." else "Rota finalizada e movida para o Histórico. As posições ficaram salvas e serão enviadas em blocos quando houver internet."
                     else -> if (online) "Registro salvo no aparelho e enviado para sincronização com o painel." else "Registro salvo neste aparelho; será enviado quando houver internet."
                 }
                 postNotice(message)
+                if (type == "finalizacao") {
+                    selectedRouteId = null
+                    showHistory = true
+                }
             } catch (error: Exception) {
                 postError(error, "Não foi possível registrar esta ação. Os dados locais foram preservados.")
             } finally { busy = false }
@@ -219,6 +224,7 @@ fun RotaApp() {
                         graph.repository.signOut()
                         session = null
                         selectedRouteId = null
+                        showHistory = false
                         postError(error, "Seu acesso móvel não está liberado. Peça ao administrador para conferir o vínculo.")
                     } else {
                         postError(error, "Não foi possível sincronizar agora. Seus dados locais foram mantidos.")
@@ -289,6 +295,7 @@ fun RotaApp() {
                 activeRoute == null -> RouteListScreen(
                     collaboratorName = collaborator?.name,
                     routes = routes,
+                    showHistory = showHistory,
                     outbox = outbox,
                     pendingTrackPointCount = pendingTrackPointCount,
                     changes = changes,
@@ -309,11 +316,13 @@ fun RotaApp() {
                         }
                     },
                     onOpen = { selectedRouteId = it.id },
+                    onToggleHistory = { showHistory = it },
                     onSignOut = {
                         scope.launch {
                             try {
                                 graph.repository.signOut()
                                 session = null
+                                showHistory = false
                                 postNotice("Sessão encerrada; os registros locais continuam separados por conta.")
                             } catch (error: Exception) {
                                 postError(error, "Não foi possível encerrar a sessão agora.")
@@ -533,6 +542,7 @@ private fun FeedbackMessage(
 private fun RouteListScreen(
     collaboratorName: String?,
     routes: List<RouteEntity>,
+    showHistory: Boolean,
     outbox: List<br.com.lacmar.rotaemsintonia.data.OutboxEventEntity>,
     pendingTrackPointCount: Int,
     changes: List<ChangeEntity>,
@@ -543,8 +553,11 @@ private fun RouteListScreen(
     supportCode: String?,
     onSync: () -> Unit,
     onOpen: (RouteEntity) -> Unit,
+    onToggleHistory: (Boolean) -> Unit,
     onSignOut: () -> Unit,
 ) {
+    val activeRoutes = routes.filter { it.status != "finalizada" }
+    val finishedRoutes = routes.filter { it.status == "finalizada" }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Olá${collaboratorName?.let { ", $it" }.orEmpty()}", style = MaterialTheme.typography.headlineSmall)
         Text(if (online) "Conectado · dados sincronizam pela internet" else "Offline · última cópia local")
@@ -559,24 +572,67 @@ private fun RouteListScreen(
             FeedbackMessage(notice, noticeIsError, supportCode)
         }
         Spacer(Modifier.height(12.dp))
-        if (routes.isEmpty()) {
-            Text(if (online) "Nenhuma rota atribuída à conta." else "Sem rotas locais. Conecte-se para buscar as atribuições.")
+        Text(if (showHistory) "Histórico de rotas" else "Rotas atribuídas", style = MaterialTheme.typography.titleMedium)
+        if (showHistory && finishedRoutes.isEmpty()) {
+            Column(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp)) {
+                Text("Rotas finalizadas: 0")
+                Text("Nenhuma rota finalizada neste aparelho.")
+            }
+        } else if (!showHistory && activeRoutes.isEmpty()) {
+            Text(
+                if (online) "Nenhuma rota atribuída à conta." else "Sem rotas locais. Conecte-se para buscar as atribuições.",
+                modifier = Modifier.weight(1f).padding(top = 12.dp),
+            )
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(routes, key = { it.id }) { route ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(route.code, style = MaterialTheme.typography.titleMedium)
-                            Text(route.name)
-                            route.scheduledAt?.let { Text("Programada para ${formatRouteDate(it)}") }
-                            Text("Status: ${route.status} · versão ${route.version}")
-                            route.vehiclePlate?.let { Text("Veículo: $it") }
-                            Spacer(Modifier.height(8.dp))
-                            Button(onClick = { onOpen(route) }) { Text("Abrir rota") }
+            if (showHistory) {
+                Column(Modifier.weight(1f).fillMaxWidth()) {
+                    Text("Rotas finalizadas: ${finishedRoutes.size}", style = MaterialTheme.typography.bodyMedium)
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(finishedRoutes, key = { it.id }) { route ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text(route.code, style = MaterialTheme.typography.titleMedium)
+                                    Text(route.name)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(activeRoutes, key = { it.id }) { route ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(route.code, style = MaterialTheme.typography.titleMedium)
+                                Text(route.name)
+                                route.scheduledAt?.let { Text("Programada para ${formatRouteDate(it)}") }
+                                Text("Status: ${route.status} · versão ${route.version}")
+                                route.vehiclePlate?.let { Text("Veículo: $it") }
+                                Spacer(Modifier.height(8.dp))
+                                Button(onClick = { onOpen(route) }) { Text("Abrir rota") }
+                            }
                         }
                     }
                 }
             }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(
+                onClick = { onToggleHistory(!showHistory) },
+                modifier = Modifier.size(54.dp),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Description,
+                    contentDescription = if (showHistory) "Voltar às rotas" else "Histórico de rotas",
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(if (showHistory) "Histórico · toque para voltar às rotas" else "Histórico")
         }
     }
 }
@@ -621,7 +677,7 @@ private fun RouteDetailScreen(
         }
         if (route.status == "finalizada") {
             when (tracking?.state) {
-                "CONCLUIDA" -> RouteTracePreview(points, trackPoints, events)
+                "CONCLUIDA" -> Text("Rota finalizada. O RT e o nome foram guardados na aba Histórico; a análise do percurso fica no sistema administrativo após sincronização.")
                 "EXPIRADA" -> Text("O percurso não foi gerado porque a rota ultrapassou 8 horas. Os registros já coletados permanecem salvos para sincronização.")
                 else -> Text("Não há um percurso GPS concluído para esta rota.")
             }
@@ -710,96 +766,6 @@ private fun RouteDetailScreen(
         if (notice.isNotBlank()) {
             Spacer(Modifier.height(12.dp))
             FeedbackMessage(notice, noticeIsError, supportCode)
-        }
-    }
-}
-
-private data class RouteTraceCoordinate(
-    val latitude: Double,
-    val longitude: Double,
-    val occurredAt: String,
-    val marker: String?,
-)
-
-@Composable
-private fun RouteTracePreview(
-    routePoints: List<br.com.lacmar.rotaemsintonia.data.PointEntity>,
-    trackPoints: List<RouteTrackPointEntity>,
-    events: List<br.com.lacmar.rotaemsintonia.data.OutboxEventEntity>,
-) {
-    val trace = buildList {
-        events.filter { it.type in setOf("inicio", "chegada_unidade", "saida_unidade", "finalizacao") }
-            .forEach { event ->
-                val lat = event.lat
-                val lng = event.lng
-                if (lat != null && lng != null) {
-                    val marker = when (event.type) {
-                        "inicio" -> "I"
-                        "finalizacao" -> "F"
-                        "chegada_unidade" -> routePoints.firstOrNull { it.id == event.pointId }?.position?.toString() ?: "P"
-                        else -> null
-                    }
-                    add(RouteTraceCoordinate(lat, lng, event.occurredAt, marker))
-                }
-            }
-        trackPoints.filter { it.accuracy <= 100.0 }
-            .forEach { add(RouteTraceCoordinate(it.lat, it.lng, it.occurredAt, null)) }
-    }.sortedWith(compareBy<RouteTraceCoordinate> { it.marker == "F" }.thenBy { it.occurredAt })
-
-    Column(Modifier.fillMaxWidth()) {
-        Spacer(Modifier.height(12.dp))
-        Text("Traçado percorrido", style = MaterialTheme.typography.titleMedium)
-        Text("Linha GPS com início, pontos de coleta e fim. A gravação e esta visualização ficam disponíveis offline.")
-        if (trace.size < 2) {
-            Text("Ainda não há posições suficientes para desenhar o percurso.")
-        } else {
-            Canvas(Modifier.fillMaxWidth().height(220.dp).padding(top = 8.dp)) {
-                drawRoundRect(
-                    color = Color(0xFFF2F6F8),
-                    cornerRadius = CornerRadius(18f, 18f),
-                )
-                for (step in 1..3) {
-                    val x = size.width * step / 4f
-                    val y = size.height * step / 4f
-                    drawLine(Color(0xFFDCE5EA), Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
-                    drawLine(Color(0xFFDCE5EA), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-                }
-
-                val middleLatitude = trace.map { it.latitude }.average() * Math.PI / 180.0
-                val xValues = trace.map { it.longitude * cos(middleLatitude) }
-                val minX = xValues.minOrNull() ?: 0.0
-                val maxX = xValues.maxOrNull() ?: 1.0
-                val minY = trace.minOf { it.latitude }
-                val maxY = trace.maxOf { it.latitude }
-                val spanX = (maxX - minX).coerceAtLeast(0.000001)
-                val spanY = (maxY - minY).coerceAtLeast(0.000001)
-                val inset = 24f
-                val drawPoints = trace.mapIndexed { index, item ->
-                    val x = xValues[index]
-                    Offset(
-                        x = inset + ((x - minX) / spanX).toFloat() * (size.width - inset * 2),
-                        y = size.height - inset - ((item.latitude - minY) / spanY).toFloat() * (size.height - inset * 2),
-                    )
-                }
-                val path = Path().apply {
-                    moveTo(drawPoints.first().x, drawPoints.first().y)
-                    drawPoints.drop(1).forEach { lineTo(it.x, it.y) }
-                }
-                drawPath(path, Color(0xFF167D69), style = Stroke(width = 5f, cap = StrokeCap.Round))
-
-                trace.forEachIndexed { index, item ->
-                    val marker = item.marker ?: return@forEachIndexed
-                    val color = when (marker) {
-                        "I" -> Color(0xFF16875B)
-                        "F" -> Color(0xFFD64646)
-                        else -> Color(0xFFE09A28)
-                    }
-                    drawCircle(Color.White, radius = 12f, center = drawPoints[index])
-                    drawCircle(color, radius = 8f, center = drawPoints[index])
-                }
-            }
-            Text("I Início · números são os pontos de coleta · F Fim")
-            Text("${trackPoints.count { it.accuracy <= 100.0 }} posições GPS incluídas no traçado")
         }
     }
 }
