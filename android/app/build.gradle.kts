@@ -45,8 +45,8 @@ android {
         applicationId = "br.com.lacmar.rotaemsintonia"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         buildConfigField("String", "SUPABASE_URL", JsonOutput.toJson(supabaseUrl))
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", JsonOutput.toJson(supabasePublishableKey))
     }
@@ -84,3 +84,4 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+

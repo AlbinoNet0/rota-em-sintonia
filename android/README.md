@@ -58,7 +58,16 @@ O APK debug serve para testes por instalação direta. Distribuição pública e
 
 O painel e o APK compartilham as mesmas rotas e eventos no Supabase. A chave `service_role` nunca deve ser incluída no aplicativo. O código Android está integrado à branch `main`. Para compilar manualmente, abra **Actions → Android debug APK → Run workflow**, selecione `main` e baixe o artifact `rota-em-sintonia-debug-apk` ao concluir.
 
+## Traçado GPS da rota
+
+- Ao iniciar uma rota, o app exige localização precisa e mantém um serviço de localização em primeiro plano, com notificação visível. Ele solicita uma posição a cada 10 segundos.
+- A marcação de chegada pausa a coleta contínua; a marcação de saída retoma. As coordenadas das marcações continuam registradas como âncoras do percurso.
+- A duração limite é de 8 horas desde o início, contando as pausas nas unidades. Ao ultrapassar o limite, o serviço encerra a coleta e o app não mostra o traçado final.
+- As posições ficam no Room local sem envio por ponto. Após a finalização, o sincronizador combina os eventos e as posições em blocos de até 200. Cada posição mantém seu UUID e estado local, permitindo retomar o envio após falha de rede sem duplicá-la no servidor.
+- A tela da rota concluída desenha a linha GPS e identifica início, unidades e fim. A visualização é vetorial e funciona offline; este APK ainda não inclui uma camada de ruas ou blocos de mapa.
+
 
 ## Configuração do APK
 
 No build do GitHub Actions, os valores configurados em Actions variables/secrets têm prioridade. Se estiverem ausentes, Gradle lê `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` do `.env` na raiz do repositório. A chave publishable pode estar no APK; nunca inclua `service_role`.
+

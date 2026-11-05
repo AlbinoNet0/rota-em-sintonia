@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -38,6 +40,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -51,11 +59,15 @@ import br.com.lacmar.rotaemsintonia.data.ChangeEntity
 import br.com.lacmar.rotaemsintonia.data.LoginOutcome
 import br.com.lacmar.rotaemsintonia.data.MfaPrompt
 import br.com.lacmar.rotaemsintonia.data.RouteEntity
+import br.com.lacmar.rotaemsintonia.data.RouteTrackingEntity
+import br.com.lacmar.rotaemsintonia.data.RouteTrackPointEntity
+import br.com.lacmar.rotaemsintonia.sync.LocationTrackingService
 import br.com.lacmar.rotaemsintonia.sync.SyncScheduler
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.cos
 
 private data class PendingVisitAction(val routeId: String, val type: String, val pointId: String)
 
@@ -102,6 +114,15 @@ fun RotaApp() {
     val points by graph.database.pointDao()
         .observe(userId, selectedRouteId.orEmpty(), activeRoute?.version ?: 0)
         .collectAsState(initial = emptyList())
+    val tracking by graph.database.routeTrackingDao()
+        .observe(userId, selectedRouteId.orEmpty())
+        .collectAsState(initial = null)
+    val trackPoints by graph.database.routeTrackPointDao()
+        .observeForRoute(userId, selectedRouteId.orEmpty())
+        .collectAsState(initial = emptyList())
+    val pendingTrackPointCount by graph.database.routeTrackPointDao()
+        .observePendingCount(userId)
+        .collectAsState(initial = 0)
     var pendingVisit by remember { mutableStateOf<PendingVisitAction?>(null) }
 
     fun recordAction(routeId: String, type: String, pointId: String?, note: String?, category: String?) {
@@ -113,9 +134,14 @@ fun RotaApp() {
                 } else {
                     graph.repository.recordEvent(routeId, type, pointId, note, category)
                 }
-                val actionName = if (type == "chegada_unidade") "Chegada" else if (type == "saida_unidade") "Saída" else "Registro"
-                postNotice(if (online) "$actionName salva no aparelho e enviada para sincronização com o painel."
-                    else "$actionName salva neste aparelho; será enviada quando houver internet.")
+                val message = when (type) {
+                    "inicio" -> "Rota iniciada. O percurso é salvo no aparelho a cada 10 segundos; a coleta pausa na chegada e retoma na saída."
+                    "chegada_unidade" -> "Chegada registrada. A coleta do percurso ficará pausada até marcar a saída."
+                    "saida_unidade" -> "Saída registrada. A coleta do percurso foi retomada."
+                    "finalizacao" -> if (online) "Rota finalizada. As posições do percurso serão enviadas em blocos." else "Rota finalizada. As posições ficaram salvas e serão enviadas em blocos quando houver internet."
+                    else -> if (online) "Registro salvo no aparelho e enviado para sincronização com o painel." else "Registro salvo neste aparelho; será enviado quando houver internet."
+                }
+                postNotice(message)
             } catch (error: Exception) {
                 postError(error, "Não foi possível registrar esta ação. Os dados locais foram preservados.")
             } finally { busy = false }
@@ -127,39 +153,57 @@ fun RotaApp() {
     ) { permissions ->
         val action = pendingVisit
         pendingVisit = null
-        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        ) {
+        val preciseLocationGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val anyLocationGranted = preciseLocationGranted || permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (anyLocationGranted && (action?.type != "inicio" || preciseLocationGranted)) {
             action?.let { recordAction(it.routeId, it.type, it.pointId, null, null) }
         } else {
             postError(
                 BackendException("LOCATION_PERMISSION_REQUIRED", 403, "Permita a localização para registrar a visita."),
-                "Para marcar chegada ou saída, permita o acesso à localização do celular.",
+                if (action?.type == "inicio") "Para iniciar a rota e gravar o trajeto, permita o acesso à localização precisa do celular."
+                else "Para registrar essa marcação, permita o acesso à localização do celular.",
             )
         }
     }
 
     fun handleRecord(type: String, pointId: String?, note: String?, category: String?) {
         val routeId = activeRoute?.id ?: return
-        if (type == "chegada_unidade" || type == "saida_unidade") {
-            val hasLocationPermission =
-                context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                    context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (!hasLocationPermission) {
-                if (pointId.isNullOrBlank()) {
-                    postError(BackendException("EVENT_POINT_REQUIRED", 400, "Selecione uma unidade."), "Selecione uma unidade antes de registrar.")
-                } else {
-                    pendingVisit = PendingVisitAction(routeId, type, pointId)
-                    locationPermissionLauncher.launch(
-                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                    )
-                }
-            } else {
-                recordAction(routeId, type, pointId, note, category)
-            }
-        } else {
+        val needsLocation = type in setOf("inicio", "finalizacao", "chegada_unidade", "saida_unidade")
+        if (!needsLocation) {
             recordAction(routeId, type, pointId, note, category)
+            return
         }
+
+        if (type in setOf("chegada_unidade", "saida_unidade") && pointId.isNullOrBlank()) {
+            postError(BackendException("EVENT_POINT_REQUIRED", 400, "Selecione uma unidade."), "Selecione uma unidade antes de registrar.")
+            return
+        }
+
+        val hasFine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasAnyLocation = hasFine || hasCoarse
+        val needsPrecise = type == "inicio"
+        if (!hasAnyLocation || (needsPrecise && !hasFine)) {
+            pendingVisit = PendingVisitAction(routeId, type, pointId.orEmpty())
+            val requested = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (needsPrecise && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) requested += Manifest.permission.POST_NOTIFICATIONS
+            locationPermissionLauncher.launch(requested.toTypedArray())
+            return
+        }
+
+        if (needsPrecise && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingVisit = PendingVisitAction(routeId, type, pointId.orEmpty())
+            locationPermissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+            return
+        }
+
+        recordAction(routeId, type, pointId, note, category)
     }
 
     LaunchedEffect(session?.userId, online) {
@@ -181,6 +225,16 @@ fun RotaApp() {
                     }
                 }
             }
+        }
+    }
+
+    LaunchedEffect(session?.userId) {
+        val currentUserId = session?.userId ?: return@LaunchedEffect
+        val activeTracking = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            graph.database.routeTrackingDao().getActive(currentUserId)
+        }
+        if (activeTracking?.state == "COLETANDO") {
+            LocationTrackingService.resume(context, activeTracking.routeId)
         }
     }
 
@@ -236,6 +290,7 @@ fun RotaApp() {
                     collaboratorName = collaborator?.name,
                     routes = routes,
                     outbox = outbox,
+                    pendingTrackPointCount = pendingTrackPointCount,
                     changes = changes,
                     online = online,
                     busy = busy,
@@ -256,15 +311,21 @@ fun RotaApp() {
                     onOpen = { selectedRouteId = it.id },
                     onSignOut = {
                         scope.launch {
-                            graph.repository.signOut()
-                            session = null
-                            postNotice("Sessão encerrada; os registros locais continuam separados por conta.")
+                            try {
+                                graph.repository.signOut()
+                                session = null
+                                postNotice("Sessão encerrada; os registros locais continuam separados por conta.")
+                            } catch (error: Exception) {
+                                postError(error, "Não foi possível encerrar a sessão agora.")
+                            }
                         }
                     },
                 )
                 else -> RouteDetailScreen(
                     route = activeRoute,
                     points = points,
+                    tracking = tracking,
+                    trackPoints = trackPoints,
                     changes = changes.filter { it.routeId == activeRoute.id },
                     events = outbox.filter { it.routeId == activeRoute.id },
                     online = online,
@@ -473,6 +534,7 @@ private fun RouteListScreen(
     collaboratorName: String?,
     routes: List<RouteEntity>,
     outbox: List<br.com.lacmar.rotaemsintonia.data.OutboxEventEntity>,
+    pendingTrackPointCount: Int,
     changes: List<ChangeEntity>,
     online: Boolean,
     busy: Boolean,
@@ -486,7 +548,7 @@ private fun RouteListScreen(
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Olá${collaboratorName?.let { ", $it" }.orEmpty()}", style = MaterialTheme.typography.headlineSmall)
         Text(if (online) "Conectado · dados sincronizam pela internet" else "Offline · última cópia local")
-        Text("Na fila: ${outbox.count { it.state == "PENDENTE" || it.state == "ENVIADO" }} · Rejeitados: ${outbox.count { it.state == "REJEITADO" }} · Alterações: ${changes.size}")
+        Text("Na fila: ${outbox.count { it.state == "PENDENTE" || it.state == "ENVIADO" } + pendingTrackPointCount} · Rejeitados: ${outbox.count { it.state == "REJEITADO" }} · Alterações: ${changes.size}")
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onSync, enabled = online && !busy) { Text(if (busy) "Sincronizando…" else "Sincronizar agora") }
@@ -523,6 +585,8 @@ private fun RouteListScreen(
 private fun RouteDetailScreen(
     route: RouteEntity,
     points: List<br.com.lacmar.rotaemsintonia.data.PointEntity>,
+    tracking: RouteTrackingEntity?,
+    trackPoints: List<RouteTrackPointEntity>,
     changes: List<ChangeEntity>,
     events: List<br.com.lacmar.rotaemsintonia.data.OutboxEventEntity>,
     online: Boolean,
@@ -547,6 +611,24 @@ private fun RouteDetailScreen(
         route.scheduledAt?.let { Text("Programada para ${formatRouteDate(it)}") }
         Text("Status local: ${route.status} · versão ${route.version}")
         Text(if (online) "Online" else "Offline · registros ficam neste aparelho")
+        if (route.status == "em_andamento") {
+            when (tracking?.state) {
+                "COLETANDO" -> Text("Percurso sendo coletado a cada 10 segundos · ${trackPoints.size} posições guardadas neste aparelho.")
+                "PAUSADA" -> Text("Coleta pausada na unidade. Ela será retomada ao marcar a saída.")
+                "EXPIRADA" -> Text("Coleta encerrada: a rota ultrapassou o limite de 8 horas.")
+                else -> Text("A coleta do percurso não está ativa. Confira a permissão de localização precisa.")
+            }
+        }
+        if (route.status == "finalizada") {
+            when (tracking?.state) {
+                "CONCLUIDA" -> RouteTracePreview(points, trackPoints, events)
+                "EXPIRADA" -> Text("O percurso não foi gerado porque a rota ultrapassou 8 horas. Os registros já coletados permanecem salvos para sincronização.")
+                else -> Text("Não há um percurso GPS concluído para esta rota.")
+            }
+            if (trackPoints.any { it.state == "PENDENTE" || it.state == "ENVIADO" }) {
+                Text("${trackPoints.count { it.state == "PENDENTE" || it.state == "ENVIADO" }} posições aguardam sincronização em blocos.")
+            }
+        }
         Spacer(Modifier.height(12.dp))
         if (route.status == "atribuida") {
             Button(onClick = { onRecord("inicio", null, null, null) }, enabled = !busy) { Text("Iniciar rota") }
@@ -628,6 +710,96 @@ private fun RouteDetailScreen(
         if (notice.isNotBlank()) {
             Spacer(Modifier.height(12.dp))
             FeedbackMessage(notice, noticeIsError, supportCode)
+        }
+    }
+}
+
+private data class RouteTraceCoordinate(
+    val latitude: Double,
+    val longitude: Double,
+    val occurredAt: String,
+    val marker: String?,
+)
+
+@Composable
+private fun RouteTracePreview(
+    routePoints: List<br.com.lacmar.rotaemsintonia.data.PointEntity>,
+    trackPoints: List<RouteTrackPointEntity>,
+    events: List<br.com.lacmar.rotaemsintonia.data.OutboxEventEntity>,
+) {
+    val trace = buildList {
+        events.filter { it.type in setOf("inicio", "chegada_unidade", "saida_unidade", "finalizacao") }
+            .forEach { event ->
+                val lat = event.lat
+                val lng = event.lng
+                if (lat != null && lng != null) {
+                    val marker = when (event.type) {
+                        "inicio" -> "I"
+                        "finalizacao" -> "F"
+                        "chegada_unidade" -> routePoints.firstOrNull { it.id == event.pointId }?.position?.toString() ?: "P"
+                        else -> null
+                    }
+                    add(RouteTraceCoordinate(lat, lng, event.occurredAt, marker))
+                }
+            }
+        trackPoints.filter { it.accuracy <= 100.0 }
+            .forEach { add(RouteTraceCoordinate(it.lat, it.lng, it.occurredAt, null)) }
+    }.sortedWith(compareBy<RouteTraceCoordinate> { it.marker == "F" }.thenBy { it.occurredAt })
+
+    Column(Modifier.fillMaxWidth()) {
+        Spacer(Modifier.height(12.dp))
+        Text("Traçado percorrido", style = MaterialTheme.typography.titleMedium)
+        Text("Linha GPS com início, pontos de coleta e fim. A gravação e esta visualização ficam disponíveis offline.")
+        if (trace.size < 2) {
+            Text("Ainda não há posições suficientes para desenhar o percurso.")
+        } else {
+            Canvas(Modifier.fillMaxWidth().height(220.dp).padding(top = 8.dp)) {
+                drawRoundRect(
+                    color = Color(0xFFF2F6F8),
+                    cornerRadius = CornerRadius(18f, 18f),
+                )
+                for (step in 1..3) {
+                    val x = size.width * step / 4f
+                    val y = size.height * step / 4f
+                    drawLine(Color(0xFFDCE5EA), Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                    drawLine(Color(0xFFDCE5EA), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                }
+
+                val middleLatitude = trace.map { it.latitude }.average() * Math.PI / 180.0
+                val xValues = trace.map { it.longitude * cos(middleLatitude) }
+                val minX = xValues.minOrNull() ?: 0.0
+                val maxX = xValues.maxOrNull() ?: 1.0
+                val minY = trace.minOf { it.latitude }
+                val maxY = trace.maxOf { it.latitude }
+                val spanX = (maxX - minX).coerceAtLeast(0.000001)
+                val spanY = (maxY - minY).coerceAtLeast(0.000001)
+                val inset = 24f
+                val drawPoints = trace.mapIndexed { index, item ->
+                    val x = xValues[index]
+                    Offset(
+                        x = inset + ((x - minX) / spanX).toFloat() * (size.width - inset * 2),
+                        y = size.height - inset - ((item.latitude - minY) / spanY).toFloat() * (size.height - inset * 2),
+                    )
+                }
+                val path = Path().apply {
+                    moveTo(drawPoints.first().x, drawPoints.first().y)
+                    drawPoints.drop(1).forEach { lineTo(it.x, it.y) }
+                }
+                drawPath(path, Color(0xFF167D69), style = Stroke(width = 5f, cap = StrokeCap.Round))
+
+                trace.forEachIndexed { index, item ->
+                    val marker = item.marker ?: return@forEachIndexed
+                    val color = when (marker) {
+                        "I" -> Color(0xFF16875B)
+                        "F" -> Color(0xFFD64646)
+                        else -> Color(0xFFE09A28)
+                    }
+                    drawCircle(Color.White, radius = 12f, center = drawPoints[index])
+                    drawCircle(color, radius = 8f, center = drawPoints[index])
+                }
+            }
+            Text("I Início · números são os pontos de coleta · F Fim")
+            Text("${trackPoints.count { it.accuracy <= 100.0 }} posições GPS incluídas no traçado")
         }
     }
 }
@@ -741,3 +913,4 @@ private fun rememberOnline(): Boolean {
     }
     return online
 }
+

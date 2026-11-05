@@ -3,12 +3,15 @@ package br.com.lacmar.rotaemsintonia.data
 import android.content.Context
 import android.os.Build
 import androidx.room.withTransaction
+import br.com.lacmar.rotaemsintonia.sync.LocationTrackingService
 import br.com.lacmar.rotaemsintonia.sync.SyncScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.util.UUID
+
+private const val MAX_ROUTE_DURATION_MS = 8 * 60 * 60 * 1000L
 
 class RouteRepository(
     private val context: Context,
@@ -44,13 +47,33 @@ class RouteRepository(
     }
 
     suspend fun signOut() = withContext(Dispatchers.IO) {
+        val userId = sessionStore.read()?.userId
+        val activeTracking = userId?.let { database.routeTrackingDao().getActive(it) }
+        if (activeTracking != null) {
+            throw BackendException("ROUTE_ACTIVE_SIGN_OUT_BLOCKED", 409, "Finalize a rota em andamento antes de sair da conta, para não interromper a coleta do percurso.")
+        }
         sessionStore.clear()
         SyncScheduler.stop(context)
     }
 
     suspend fun recordEvent(routeId: String, type: String, pointId: String? = null, note: String? = null, category: String? = null) =
         withContext(Dispatchers.IO) {
-            recordEventInternal(routeId, type, pointId, note, category, null)
+            if (type == "inicio") {
+                val userId = sessionStore.read()?.userId
+                    ?: throw BackendException("AUTH_SESSION_REQUIRED", 401, "Entre novamente antes de registrar.")
+                val activeTracking = database.routeTrackingDao().getActive(userId)
+                if (activeTracking != null && activeTracking.routeId != routeId) {
+                    throw BackendException("ROUTE_TRACKING_ALREADY_ACTIVE", 409, "Finalize a rota que já está em andamento antes de iniciar outra.")
+                }
+            }
+            val location = if (type == "inicio" || type == "finalizacao") {
+                DeviceLocationProvider(context).capture()
+            } else null
+            recordEventInternal(routeId, type, pointId, note, category, location)
+            when (type) {
+                "inicio" -> LocationTrackingService.start(context, routeId)
+                "finalizacao" -> LocationTrackingService.stop(context, routeId)
+            }
         }
 
     suspend fun recordVisitEvent(routeId: String, type: String, pointId: String) =
@@ -58,6 +81,12 @@ class RouteRepository(
             require(type == "chegada_unidade" || type == "saida_unidade")
             val location = DeviceLocationProvider(context).capture()
             recordEventInternal(routeId, type, pointId, null, null, location)
+            val tracking = sessionStore.read()?.let { database.routeTrackingDao().get(it.userId, routeId) }
+            when (tracking?.state) {
+                "COLETANDO" -> LocationTrackingService.resume(context, routeId)
+                "PAUSADA" -> LocationTrackingService.pause(context, routeId)
+                else -> LocationTrackingService.stop(context, routeId)
+            }
         }
 
     private suspend fun recordEventInternal(
@@ -114,8 +143,28 @@ class RouteRepository(
                 "inicio" -> database.routeDao().updateStatus(session.userId, routeId, "em_andamento")
                 "finalizacao" -> database.routeDao().updateStatus(session.userId, routeId, "finalizada")
             }
+            when (type) {
+                "inicio" -> database.routeTrackingDao().save(
+                    RouteTrackingEntity(
+                        userId = session.userId,
+                        routeId = routeId,
+                        startedAtEpochMs = runCatching { Instant.parse(event.occurredAt).toEpochMilli() }.getOrDefault(System.currentTimeMillis()),
+                        state = "COLETANDO",
+                    ),
+                )
+                "chegada_unidade" -> updateTrackingState(session.userId, routeId, "PAUSADA")
+                "saida_unidade" -> updateTrackingState(session.userId, routeId, "COLETANDO")
+                "finalizacao" -> updateTrackingState(session.userId, routeId, "CONCLUIDA")
+            }
         }
         SyncScheduler.enqueueNow(context)
+    }
+
+    private suspend fun updateTrackingState(userId: String, routeId: String, nextState: String) {
+        val tracking = database.routeTrackingDao().get(userId, routeId) ?: return
+        val elapsedMs = System.currentTimeMillis() - tracking.startedAtEpochMs
+        val state = if (elapsedMs > MAX_ROUTE_DURATION_MS) "EXPIRADA" else nextState
+        database.routeTrackingDao().setState(userId, routeId, state)
     }
 
     suspend fun syncNow(): SyncReport = withContext(Dispatchers.IO) {
@@ -125,32 +174,39 @@ class RouteRepository(
             sessionStore.save(session)
         }
 
-        val batch = database.outboxDao().nextBatch(session.userId, 200)
         var confirmed = 0
         var rejected = 0
-        if (batch.isNotEmpty()) {
-            batch.forEach { database.outboxDao().setState(session.userId, it.id, "ENVIADO") }
-            val results = api.pushEvents(session, batch).associateBy { it.id }
-            batch.forEach { event ->
-                val result = results[event.id] ?: return@forEach
+        while (true) {
+            val regularEvents = database.outboxDao().nextBatch(session.userId, 200)
+            val trackPoints = database.routeTrackPointDao().nextBatch(session.userId, 200)
+            val batch = (regularEvents.map { SyncItem.Regular(it) } + trackPoints.map { SyncItem.Track(it) })
+                .sortedWith(compareBy<SyncItem> { it.isFinalization }.thenBy { it.occurredAt })
+                .take(200)
+            if (batch.isEmpty()) break
+
+            batch.forEach { item -> item.setState(database, session.userId, "ENVIADO") }
+            val results = api.pushEvents(session, batch.map { it.asOutboxEvent() }).associateBy { it.id }
+            val missingResult = batch.any { item -> results[item.id] == null }
+            batch.forEach { item ->
+                val result = results[item.id] ?: return@forEach
                 when (result.status) {
                     "confirmado" -> {
-                        database.outboxDao().setState(session.userId, event.id, "CONFIRMADO")
+                        item.setState(database, session.userId, "CONFIRMADO")
                         confirmed++
                     }
                     "rejeitado" -> {
-                        database.outboxDao().setState(session.userId, event.id, "REJEITADO", result.reason ?: "evento_rejeitado")
+                        item.setState(database, session.userId, "REJEITADO", result.reason ?: "evento_rejeitado")
                         rejected++
                     }
                 }
             }
+            if (missingResult) throw BackendException("SYNC_BATCH_INCOMPLETE", 502, "O servidor não confirmou todas as posições. O envio será retomado na próxima tentativa.")
         }
 
         val snapshot = api.pull(session)
         database.withTransaction {
             database.collaboratorDao().clear(session.userId)
-            database.routeDao().clear(session.userId)
-            database.pointDao().clear(session.userId)
+            database.routeDao().clearActive(session.userId)
             database.changeDao().clear(session.userId)
             database.collaboratorDao().save(snapshot.collaborator)
             database.routeDao().saveAll(snapshot.routes)
@@ -167,3 +223,67 @@ class RouteRepository(
         syncNow()
     }
 }
+
+private sealed interface SyncItem {
+    val id: String
+    val routeId: String
+    val collaboratorId: String
+    val occurredAt: String
+    val deviceId: String
+    val lat: Double?
+    val lng: Double?
+    val accuracy: Double?
+    val isFinalization: Boolean
+
+    fun asOutboxEvent(): OutboxEventEntity
+    suspend fun setState(database: AppDatabase, userId: String, state: String, reason: String? = null)
+
+    data class Regular(val event: OutboxEventEntity) : SyncItem {
+        override val id get() = event.id
+        override val routeId get() = event.routeId
+        override val collaboratorId get() = event.collaboratorId
+        override val occurredAt get() = event.occurredAt
+        override val deviceId get() = event.deviceId
+        override val lat get() = event.lat
+        override val lng get() = event.lng
+        override val accuracy get() = event.accuracy
+        override val isFinalization get() = event.type == "finalizacao"
+        override fun asOutboxEvent() = event
+        override suspend fun setState(database: AppDatabase, userId: String, state: String, reason: String?) {
+            database.outboxDao().setState(userId, id, state, reason)
+        }
+    }
+
+    data class Track(val point: RouteTrackPointEntity) : SyncItem {
+        override val id get() = point.id
+        override val routeId get() = point.routeId
+        override val collaboratorId get() = point.collaboratorId
+        override val occurredAt get() = point.occurredAt
+        override val deviceId get() = point.deviceId
+        override val lat get() = point.lat
+        override val lng get() = point.lng
+        override val accuracy get() = point.accuracy
+        override val isFinalization get() = false
+        override fun asOutboxEvent() = OutboxEventEntity(
+            userId = point.userId,
+            id = point.id,
+            routeId = point.routeId,
+            collaboratorId = point.collaboratorId,
+            type = "localizacao",
+            pointId = null,
+            note = null,
+            category = null,
+            lat = point.lat,
+            lng = point.lng,
+            accuracy = point.accuracy,
+            occurredAt = point.occurredAt,
+            deviceId = point.deviceId,
+            state = point.state,
+            rejectionReason = point.rejectionReason,
+        )
+        override suspend fun setState(database: AppDatabase, userId: String, state: String, reason: String?) {
+            database.routeTrackPointDao().setState(userId, id, state, reason)
+        }
+    }
+}
+
