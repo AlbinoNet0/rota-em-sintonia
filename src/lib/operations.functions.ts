@@ -61,7 +61,7 @@ export const loadOperations = createServerFn({ method: "GET" })
     const [c, v, r, p, e, ch, schedules] = await Promise.all([
       s.from("collaborators").select("id,name,matricula,phone,status").order("name"),
       s.from("vehicles").select("id,plate,model,capacity,status,archived_at").order("plate"),
-      s.from("routes").select("id,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at").order("code"),
+      s.from("routes").select("id,display_number,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at").order("code"),
       s.from("route_points").select("id,route_id,route_version,position,name,address,lat,lng"),
       s
         .from("route_events")
@@ -177,7 +177,7 @@ export const saveRouteSchedule = createServerFn({ method: "POST" })
       _active: data.active,
       _weekdays: data.weekdays,
       _starts_on: data.startsOn,
-      _ends_on: data.endsOn,
+      _ends_on: data.endsOn as string,
       _scheduled_time: data.scheduledTime,
     });
     if (error) return { ok: false as const, message: operationErrorMessage(error.message) };

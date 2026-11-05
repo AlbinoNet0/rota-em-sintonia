@@ -37,7 +37,7 @@ function fromWorld({ x, y }: WorldPoint, zoom: number): Coordinates {
   };
 }
 
-export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number; lng?: number; onSelect: (coordinates: Coordinates) => void }) {
+export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number | undefined; lng?: number | undefined; onSelect: (coordinates: Coordinates) => void }) {
   const [center, setCenter] = useState<Coordinates>(() => lat != null && lng != null ? { lat, lng } : lastMapView.center);
   const [zoom, setZoom] = useState(lat != null && lng != null ? 15 : lastMapView.zoom);
   const [size, setSize] = useState({ width: 640, height: 300 });

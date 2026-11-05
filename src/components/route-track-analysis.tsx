@@ -11,8 +11,8 @@ type TrackCoordinate = {
   lng: number;
   at: string;
   accuracy: number;
-  marker?: "start" | "stop" | "finish";
-  label?: string;
+  marker?: "start" | "stop" | "finish" | undefined;
+  label?: string | undefined;
 };
 
 type PlottedCoordinate = TrackCoordinate & { x: number; y: number };
