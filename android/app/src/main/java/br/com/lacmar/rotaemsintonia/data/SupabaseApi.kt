@@ -97,10 +97,17 @@ class SupabaseApi {
             val item = routeArray.optJSONObject(i) ?: continue
             val routeId = item.getString("id")
             val version = item.optInt("version", 1)
+            val parentCode = item.textOrNull("parent_route_code")
+            val subrouteName = item.textOrNull("subroute_name")
             routes += RouteEntity(
-                session.userId, routeId, item.optString("code"), item.optString("name"),
+                session.userId, routeId, parentCode ?: item.optString("code"), subrouteName ?: item.optString("name"),
                 item.optString("status"), version, item.optString("vehicle_plate").takeIf(String::isNotBlank),
                 item.optString("scheduled_at").takeIf { it.isNotBlank() && it != "null" },
+                parentCode = parentCode,
+                parentName = item.textOrNull("parent_route_name"),
+                subrouteId = item.textOrNull("subroute_id"),
+                subrouteName = subrouteName,
+                weekday = if (item.isNull("weekday")) null else item.optInt("weekday").takeIf { it in 1..7 },
             )
             val pointArray = item.optJSONArray("points") ?: JSONArray()
             for (j in 0 until pointArray.length()) {
@@ -108,6 +115,7 @@ class SupabaseApi {
                 points += PointEntity(
                     session.userId, point.optString("id"), routeId, version, point.optInt("position", j + 1),
                     point.optString("name"), point.optString("address"), point.numberOrNull("lat"), point.numberOrNull("lng"),
+                    point.textOrNull("arrival_time"), point.textOrNull("departure_time"),
                 )
             }
         }
@@ -360,6 +368,10 @@ class SupabaseApi {
         return null
     }
 
+    private fun JSONObject.textOrNull(name: String): String? =
+        optString(name).takeIf { it.isNotBlank() && it != "null" }
+
     private fun JSONObject.numberOrNull(name: String): Double? =
         if (!has(name) || isNull(name)) null else optDouble(name).takeIf(Double::isFinite)
 }
+

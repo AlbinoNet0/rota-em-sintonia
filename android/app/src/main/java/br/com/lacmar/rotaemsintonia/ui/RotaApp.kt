@@ -66,13 +66,24 @@ import br.com.lacmar.rotaemsintonia.sync.LocationTrackingService
 import br.com.lacmar.rotaemsintonia.sync.SyncScheduler
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private data class PendingVisitAction(val routeId: String, val type: String, val pointId: String)
 
 private val routeDateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.of("America/Sao_Paulo"))
+private val routeTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("America/Sao_Paulo"))
+private val routeZone = ZoneId.of("America/Sao_Paulo")
+private data class RouteWeekday(val day: Int, val label: String)
+private val routeWeekdays = listOf(
+    RouteWeekday(1, "Segunda-feira"), RouteWeekday(2, "Terça-feira"), RouteWeekday(3, "Quarta-feira"),
+    RouteWeekday(4, "Quinta-feira"), RouteWeekday(5, "Sexta-feira"), RouteWeekday(6, "Sábado"),
+)
 private fun formatRouteDate(value: String): String = runCatching { routeDateFormatter.format(Instant.parse(value)) }.getOrDefault(value)
+private fun scheduledLocalDate(value: String?): LocalDate? = value?.let { runCatching { Instant.parse(it).atZone(routeZone).toLocalDate() }.getOrNull() }
+private fun routeWeekday(route: RouteEntity): Int? = route.weekday ?: scheduledLocalDate(route.scheduledAt)?.dayOfWeek?.value
+private fun formatRouteTime(value: String): String = runCatching { routeTimeFormatter.format(Instant.parse(value)) }.getOrDefault(value)
 
 @Composable
 fun RotaApp() {
@@ -175,9 +186,14 @@ fun RotaApp() {
 
     fun handleRecord(type: String, pointId: String?, note: String?, category: String?) {
         val routeId = activeRoute?.id ?: return
+        val actionPointId = if (type == "inicio" && (activeRoute.subrouteId != null || activeRoute.parentCode != null)) points.firstOrNull()?.id else pointId
+        if (type == "inicio" && (activeRoute.subrouteId != null || activeRoute.parentCode != null) && actionPointId.isNullOrBlank()) {
+            postError(BackendException("ROUTE_ORIGIN_POINT_MISSING", 409, "A sub-rota não tem ponto de saída."), "Sincronize as rotas antes de iniciar esta sub-rota.")
+            return
+        }
         val needsLocation = type in setOf("inicio", "finalizacao", "chegada_unidade", "saida_unidade")
         if (!needsLocation) {
-            recordAction(routeId, type, pointId, note, category)
+            recordAction(routeId, type, actionPointId, note, category)
             return
         }
 
@@ -191,7 +207,7 @@ fun RotaApp() {
         val hasAnyLocation = hasFine || hasCoarse
         val needsPrecise = type == "inicio"
         if (!hasAnyLocation || (needsPrecise && !hasFine)) {
-            pendingVisit = PendingVisitAction(routeId, type, pointId.orEmpty())
+            pendingVisit = PendingVisitAction(routeId, type, actionPointId.orEmpty())
             val requested = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             if (needsPrecise && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -203,12 +219,12 @@ fun RotaApp() {
         if (needsPrecise && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            pendingVisit = PendingVisitAction(routeId, type, pointId.orEmpty())
+            pendingVisit = PendingVisitAction(routeId, type, actionPointId.orEmpty())
             locationPermissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
             return
         }
 
-        recordAction(routeId, type, pointId, note, category)
+        recordAction(routeId, type, actionPointId, note, category)
     }
 
     LaunchedEffect(session?.userId, online) {
@@ -599,17 +615,57 @@ private fun RouteListScreen(
                     }
                 }
             } else {
+                val today = LocalDate.now(routeZone)
+                val todayWeekday = today.dayOfWeek.value
+                val subrouteRoutes = activeRoutes.filter { it.parentCode != null || it.subrouteId != null }
+                val legacyRoutes = activeRoutes.filter { it.parentCode == null && it.subrouteId == null }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(activeRoutes, key = { it.id }) { route ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(route.code, style = MaterialTheme.typography.titleMedium)
-                                Text(route.name)
-                                route.scheduledAt?.let { Text("Programada para ${formatRouteDate(it)}") }
-                                Text("Status: ${route.status} · versão ${route.version}")
-                                route.vehiclePlate?.let { Text("Veículo: $it") }
-                                Spacer(Modifier.height(8.dp))
-                                Button(onClick = { onOpen(route) }) { Text("Abrir rota") }
+                    if (subrouteRoutes.isNotEmpty()) {
+                        item { Text("Sub-rotas por dia", style = MaterialTheme.typography.titleSmall) }
+                        items(routeWeekdays, key = { it.day }) { weekday ->
+                            val dayRoutes = subrouteRoutes
+                                .filter { route ->
+                                    if (route.status == "em_andamento") weekday.day == todayWeekday
+                                    else routeWeekday(route) == weekday.day
+                                }
+                                .sortedWith(compareBy<RouteEntity>({ if (it.status == "em_andamento") 0 else 1 }, { it.scheduledAt.orEmpty() }))
+                                .distinctBy { it.subrouteId ?: it.id }
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(weekday.label, style = MaterialTheme.typography.titleMedium)
+                                    if (dayRoutes.isEmpty()) {
+                                        Text("Nenhuma sub-rota atribuída para este dia.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    } else {
+                                        dayRoutes.forEach { route ->
+                                            val isTodayOccurrence = route.status == "em_andamento" ||
+                                                (weekday.day == todayWeekday && scheduledLocalDate(route.scheduledAt) == today)
+                                            Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                                                Text("${route.parentCode ?: route.code} · ${route.subrouteName ?: route.name}", style = MaterialTheme.typography.titleSmall)
+                                                route.scheduledAt?.let { Text("Saída prevista ${formatRouteTime(it)}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                                if (route.parentName != null) Text("${route.parentName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Button(onClick = { onOpen(route) }, enabled = isTodayOccurrence && !busy, modifier = Modifier.padding(top = 6.dp)) {
+                                                    Text(if (route.status == "em_andamento") "Continuar sub-rota" else if (isTodayOccurrence) "Abrir sub-rota" else "Disponível somente no dia programado")
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (legacyRoutes.isNotEmpty()) {
+                        item { Text("Outras rotas atribuídas", style = MaterialTheme.typography.titleSmall) }
+                        items(legacyRoutes, key = { it.id }) { route ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text(route.code, style = MaterialTheme.typography.titleMedium)
+                                    Text(route.name)
+                                    route.scheduledAt?.let { Text("Programada para ${formatRouteDate(it)}") }
+                                    Text("Status: ${route.status} · versão ${route.version}")
+                                    route.vehiclePlate?.let { Text("Veículo: $it") }
+                                    Spacer(Modifier.height(8.dp))
+                                    Button(onClick = { onOpen(route) }, enabled = !busy) { Text("Abrir rota") }
+                                }
                             }
                         }
                     }
@@ -656,14 +712,34 @@ private fun RouteDetailScreen(
 ) {
     var occurrence by remember(route.id) { mutableStateOf("") }
     val recordedEvents = events.filter { it.state != "REJEITADO" }
-    val departedPointIds = recordedEvents.filter { it.type == "saida_unidade" }.mapNotNull { it.pointId }.toSet()
-    val currentPoint = points.firstOrNull { it.id !in departedPointIds }
-    val allUnitsCompleted = points.isNotEmpty() && points.all { it.id in departedPointIds }
+    val isSubrouteExecution = route.subrouteId != null || route.parentCode != null
+    val originPointId = points.firstOrNull()?.id
+    val destinationPointId = points.lastOrNull()?.id
+    val routeStarted = recordedEvents.any { it.type == "inicio" }
+    val startedAtOrigin = isSubrouteExecution && routeStarted
+    val arrivedPointIds = recordedEvents.filter { it.type == "chegada_unidade" }.mapNotNull { it.pointId }.toSet()
+    val departedPointIds = recordedEvents.filter { it.type == "saida_unidade" }.mapNotNull { it.pointId }.toSet() +
+        (if (startedAtOrigin) setOfNotNull(originPointId) else emptySet())
+    val currentPoint = points.firstOrNull { point ->
+        if (!isSubrouteExecution) point.id !in departedPointIds
+        else when (point.id) {
+            originPointId -> !startedAtOrigin
+            destinationPointId -> point.id !in arrivedPointIds
+            else -> point.id !in departedPointIds
+        }
+    }
+    val allUnitsCompleted = if (isSubrouteExecution && points.size >= 2) {
+        startedAtOrigin && destinationPointId != null && destinationPointId in arrivedPointIds &&
+            points.drop(1).dropLast(1).all { it.id in departedPointIds }
+    } else {
+        points.isNotEmpty() && points.all { it.id in departedPointIds }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         OutlinedButton(onClick = onBack) { Text("Voltar às rotas") }
         Spacer(Modifier.height(8.dp))
         Text(route.code, style = MaterialTheme.typography.headlineSmall)
         Text(route.name)
+        route.parentName?.let { Text("Rota principal: $it", style = MaterialTheme.typography.bodyMedium) }
         route.scheduledAt?.let { Text("Programada para ${formatRouteDate(it)}") }
         Text("Status local: ${route.status} · versão ${route.version}")
         Text(if (online) "Online" else "Offline · registros ficam neste aparelho")
@@ -691,28 +767,39 @@ private fun RouteDetailScreen(
         }
         if (route.status == "em_andamento") {
             Text("Visitas às unidades", style = MaterialTheme.typography.titleMedium)
-            Text("Em cada unidade, use o botão para marcar a chegada e depois a saída. Cada marcação registra horário e localização.")
+            Text(if (isSubrouteExecution) "A saída da primeira unidade foi registrada ao iniciar. Nas paradas intermediárias, marque chegada e saída; no destino final, marque somente a chegada." else "Em cada unidade, use o botão para marcar a chegada e depois a saída. Cada marcação registra horário e localização.")
             points.forEach { point ->
                 val hasArrival = recordedEvents.any { it.type == "chegada_unidade" && it.pointId == point.id }
+                val isOrigin = isSubrouteExecution && point.id == originPointId
+                val isDestination = isSubrouteExecution && point.id == destinationPointId
                 val hasDeparture = point.id in departedPointIds
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Column(Modifier.padding(12.dp)) {
                         Text("${point.position}. ${point.name}", style = MaterialTheme.typography.titleSmall)
                         if (point.address.isNotBlank()) Text(point.address)
+                        val expectedTimes = buildList {
+                            point.arrivalTime?.let { add("chegada ${it.take(5)}") }
+                            point.departureTime?.let { add("saída ${it.take(5)}") }
+                        }
+                        if (expectedTimes.isNotEmpty()) Text("Horário previsto: ${expectedTimes.joinToString(" · ")}", style = MaterialTheme.typography.bodySmall)
                         Text(
                             when {
+                                isOrigin && startedAtOrigin -> "Saída registrada ao iniciar a rota"
+                                isDestination && hasArrival -> "Chegada ao destino registrada"
+                                isDestination -> "Aguardando chegada ao destino"
+                                isSubrouteExecution && hasDeparture -> "Chegada e saída registradas"
                                 hasDeparture -> "Chegada e saída registradas"
                                 hasArrival -> "Chegada registrada · falta marcar a saída"
                                 else -> "Aguardando chegada"
                             },
                             color = if (hasDeparture) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (currentPoint?.id == point.id && !hasDeparture) {
+                        if (currentPoint?.id == point.id && !hasDeparture && !isOrigin) {
                             Button(
-                                onClick = { onRecord(if (hasArrival) "saida_unidade" else "chegada_unidade", point.id, null, null) },
+                                onClick = { onRecord(if (!isDestination && hasArrival) "saida_unidade" else "chegada_unidade", point.id, null, null) },
                                 enabled = !busy,
                             ) {
-                                Text(if (hasArrival) "Marcar saída" else "Marcar chegada")
+                                Text(if (!isDestination && hasArrival) "Marcar saída" else "Marcar chegada")
                             }
                         }
                     }
@@ -720,7 +807,7 @@ private fun RouteDetailScreen(
             }
             if (!allUnitsCompleted) {
                 Text(
-                    "Para finalizar a rota, registre chegada e saída em todas as unidades.",
+                    if (isSubrouteExecution) "Para finalizar, confirme as paradas intermediárias e marque a chegada ao destino." else "Para finalizar a rota, registre chegada e saída em todas as unidades.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

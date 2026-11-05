@@ -23,6 +23,8 @@ import { Route as AuthenticatedAdminColaboradoresRouteImport } from './routes/_a
 import { Route as AuthenticatedAdminContasRouteImport } from './routes/_authenticated/admin.contas'
 import { Route as AuthenticatedAdminRelatoriosRouteImport } from './routes/_authenticated/admin.relatorios'
 import { Route as AuthenticatedAdminVeiculosRouteImport } from './routes/_authenticated/admin.veiculos'
+import { Route as AuthenticatedAdminRoteirosRouteImport } from './routes/_authenticated/admin.roteiros'
+import { Route as AuthenticatedAdminUnidadesRouteImport } from './routes/_authenticated/admin.unidades'
 import { Route as AuthenticatedAdminRotasIndexRouteImport } from './routes/_authenticated/admin.rotas.index'
 import { Route as AuthenticatedAdminRotasIdRouteImport } from './routes/_authenticated/admin.rotas.$id'
 
@@ -99,6 +101,18 @@ const AuthenticatedAdminVeiculosRoute =
     path: '/veiculos',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminRoteirosRoute =
+  AuthenticatedAdminRoteirosRouteImport.update({
+    id: '/roteiros',
+    path: '/roteiros',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminUnidadesRoute =
+  AuthenticatedAdminUnidadesRouteImport.update({
+    id: '/unidades',
+    path: '/unidades',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminRotasIndexRoute =
   AuthenticatedAdminRotasIndexRouteImport.update({
     id: '/rotas/',
@@ -125,6 +139,8 @@ export interface FileRoutesByFullPath {
   '/admin/contas': typeof AuthenticatedAdminContasRoute
   '/admin/relatorios': typeof AuthenticatedAdminRelatoriosRoute
   '/admin/veiculos': typeof AuthenticatedAdminVeiculosRoute
+  '/admin/roteiros': typeof AuthenticatedAdminRoteirosRoute
+  '/admin/unidades': typeof AuthenticatedAdminUnidadesRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/admin/rotas/$id': typeof AuthenticatedAdminRotasIdRoute
   '/admin/rotas/': typeof AuthenticatedAdminRotasIndexRoute
@@ -141,6 +157,8 @@ export interface FileRoutesByTo {
   '/admin/contas': typeof AuthenticatedAdminContasRoute
   '/admin/relatorios': typeof AuthenticatedAdminRelatoriosRoute
   '/admin/veiculos': typeof AuthenticatedAdminVeiculosRoute
+  '/admin/roteiros': typeof AuthenticatedAdminRoteirosRoute
+  '/admin/unidades': typeof AuthenticatedAdminUnidadesRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/admin/rotas/$id': typeof AuthenticatedAdminRotasIdRoute
   '/admin/rotas': typeof AuthenticatedAdminRotasIndexRoute
@@ -160,6 +178,8 @@ export interface FileRoutesById {
   '/_authenticated/admin/contas': typeof AuthenticatedAdminContasRoute
   '/_authenticated/admin/relatorios': typeof AuthenticatedAdminRelatoriosRoute
   '/_authenticated/admin/veiculos': typeof AuthenticatedAdminVeiculosRoute
+  '/_authenticated/admin/roteiros': typeof AuthenticatedAdminRoteirosRoute
+  '/_authenticated/admin/unidades': typeof AuthenticatedAdminUnidadesRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/admin/rotas/$id': typeof AuthenticatedAdminRotasIdRoute
   '/_authenticated/admin/rotas/': typeof AuthenticatedAdminRotasIndexRoute
@@ -179,6 +199,8 @@ export interface FileRouteTypes {
     | '/admin/contas'
     | '/admin/relatorios'
     | '/admin/veiculos'
+    | '/admin/roteiros'
+    | '/admin/unidades'
     | '/admin/'
     | '/admin/rotas/$id'
     | '/admin/rotas/'
@@ -195,6 +217,8 @@ export interface FileRouteTypes {
     | '/admin/contas'
     | '/admin/relatorios'
     | '/admin/veiculos'
+    | '/admin/roteiros'
+    | '/admin/unidades'
     | '/admin'
     | '/admin/rotas/$id'
     | '/admin/rotas'
@@ -213,6 +237,8 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/contas'
     | '/_authenticated/admin/relatorios'
     | '/_authenticated/admin/veiculos'
+    | '/_authenticated/admin/roteiros'
+    | '/_authenticated/admin/unidades'
     | '/_authenticated/admin/'
     | '/_authenticated/admin/rotas/$id'
     | '/_authenticated/admin/rotas/'
@@ -326,6 +352,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminVeiculosRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/roteiros': {
+      id: '/_authenticated/admin/roteiros'
+      path: '/roteiros'
+      fullPath: '/admin/roteiros'
+      preLoaderRoute: typeof AuthenticatedAdminRoteirosRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/unidades': {
+      id: '/_authenticated/admin/unidades'
+      path: '/unidades'
+      fullPath: '/admin/unidades'
+      preLoaderRoute: typeof AuthenticatedAdminUnidadesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/rotas/': {
       id: '/_authenticated/admin/rotas/'
       path: '/rotas'
@@ -348,6 +388,8 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminContasRoute: typeof AuthenticatedAdminContasRoute
   AuthenticatedAdminRelatoriosRoute: typeof AuthenticatedAdminRelatoriosRoute
   AuthenticatedAdminVeiculosRoute: typeof AuthenticatedAdminVeiculosRoute
+  AuthenticatedAdminRoteirosRoute: typeof AuthenticatedAdminRoteirosRoute
+  AuthenticatedAdminUnidadesRoute: typeof AuthenticatedAdminUnidadesRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminRotasIdRoute: typeof AuthenticatedAdminRotasIdRoute
   AuthenticatedAdminRotasIndexRoute: typeof AuthenticatedAdminRotasIndexRoute
@@ -358,6 +400,8 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminContasRoute: AuthenticatedAdminContasRoute,
   AuthenticatedAdminRelatoriosRoute: AuthenticatedAdminRelatoriosRoute,
   AuthenticatedAdminVeiculosRoute: AuthenticatedAdminVeiculosRoute,
+  AuthenticatedAdminRoteirosRoute: AuthenticatedAdminRoteirosRoute,
+  AuthenticatedAdminUnidadesRoute: AuthenticatedAdminUnidadesRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   AuthenticatedAdminRotasIdRoute: AuthenticatedAdminRotasIdRoute,
   AuthenticatedAdminRotasIndexRoute: AuthenticatedAdminRotasIndexRoute,

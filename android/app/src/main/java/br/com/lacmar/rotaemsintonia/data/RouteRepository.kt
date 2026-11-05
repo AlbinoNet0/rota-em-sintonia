@@ -105,6 +105,13 @@ class RouteRepository(
         if (type in setOf("marcador", "chegada_unidade", "saida_unidade") && pointId.isNullOrBlank()) {
             throw BackendException("EVENT_POINT_REQUIRED", 400, "Selecione uma unidade antes de registrar.")
         }
+        val isSubrouteExecution = route.subrouteId != null || route.parentCode != null
+        if (type == "inicio" && isSubrouteExecution) {
+            val firstPointId = database.pointDao().getForRoute(session.userId, routeId, route.version).firstOrNull()?.id
+            if (firstPointId == null || pointId != firstPointId) {
+                throw BackendException("ROUTE_ORIGIN_POINT_MISSING", 409, "A saída da sub-rota precisa estar vinculada à primeira unidade.")
+            }
+        }
         if (type in setOf("chegada_unidade", "saida_unidade") && location == null) {
             throw BackendException("LOCATION_PERMISSION_REQUIRED", 403, "A localização é necessária para marcar a chegada ou a saída.")
         }
@@ -113,11 +120,17 @@ class RouteRepository(
             val routePoints = database.pointDao().getForRoute(session.userId, routeId, route.version)
             val events = database.outboxDao().getForRoute(session.userId, routeId)
                 .filter { it.state != "REJEITADO" }
-            val allUnitsCompleted = routePoints.isNotEmpty() && routePoints.all { point ->
-                events.any { it.type == "saida_unidade" && it.pointId == point.id }
+            val allUnitsCompleted = if (isSubrouteExecution && routePoints.size >= 2) {
+                val firstPointId = routePoints.first().id
+                val lastPointId = routePoints.last().id
+                events.any { it.type == "inicio" && it.pointId == firstPointId } &&
+                    events.any { it.type == "chegada_unidade" && it.pointId == lastPointId } &&
+                    routePoints.drop(1).dropLast(1).all { point -> events.any { it.type == "saida_unidade" && it.pointId == point.id } }
+            } else {
+                routePoints.isNotEmpty() && routePoints.all { point -> events.any { it.type == "saida_unidade" && it.pointId == point.id } }
             }
             if (!allUnitsCompleted) {
-                throw BackendException("ROUTE_UNITS_NOT_COMPLETE", 409, "Registre a chegada e a saída de cada unidade antes de finalizar.")
+                throw BackendException("ROUTE_UNITS_NOT_COMPLETE", 409, if (isSubrouteExecution) "Registre a saída da origem, as visitas intermediárias e a chegada ao destino antes de finalizar." else "Registre a chegada e a saída de cada unidade antes de finalizar.")
             }
         }
         val collaboratorId = database.collaboratorDao().observe(session.userId).firstOrNull()?.id
