@@ -5,7 +5,7 @@ import { MapPin, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
 import { UnitSearchInput, matchesUnitQuery } from "@/components/unit-autocomplete";
-import { LocationMapPicker } from "@/components/location-map-picker";
+import { UnitLocationSearchMap } from "@/components/unit-location-search-map";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { loadSubrouteAdminData, saveUnit } from "@/lib/subroutes.functions";
@@ -83,7 +83,7 @@ function UnitsPage() {
             <Field id="unit-address" label="Endereço"><input id="unit-address" className={inputCls} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></Field>
           </div>
           <Field id="unit-map" label="Geolocalização" hint={form.lat == null || form.lng == null ? "Clique no ponto exato da unidade no mapa." : `Selecionado: ${form.lat.toFixed(6)}, ${form.lng.toFixed(6)}`}>
-            <LocationMapPicker lat={form.lat} lng={form.lng} onSelect={({ lat, lng }) => setForm({ ...form, lat, lng })} />
+            <UnitLocationSearchMap lat={form.lat} lng={form.lng} address={form.address} onSelect={({ lat, lng }) => setForm((current) => current ? { ...current, lat, lng } : null)} onPlaceSelect={({ lat, lng, address }) => setForm((current) => current ? { ...current, lat, lng, address: address ?? current.address } : null)} />
           </Field>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} />Unidade ativa para novas sub-rotas</label>
         </div>}
