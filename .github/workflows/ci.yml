@@ -20,6 +20,7 @@ jobs:
       - name: Lint
         run: bun run lint
       - name: Testes
+        if: always() && steps.install.outcome == 'success'
         run: bun run test
       - name: Build
         if: always() && steps.install.outcome == 'success'
