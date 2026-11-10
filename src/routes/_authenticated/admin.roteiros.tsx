@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { assignRouteGroup, assignSubroute, loadSubrouteAdminData, saveRouteGroup, saveSubroute } from "@/lib/subroutes.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/roteiros")({
-  head: () => ({ meta: [{ title: "Rotas e sub-rotas — Painel administrativo" }, { name: "description", content: "Definição das rotas e atribuição de sub-rotas semanais." }] }),
+  head: () => ({ meta: [{ title: "Rotas — Painel administrativo" }, { name: "description", content: "Gestão integrada de rotas-mãe, sub-rotas, execuções e atribuições." }] }),
   component: RouteGroupsPage,
 });
 

@@ -95,7 +95,7 @@ export function RouteExecutionsPanel({ embedded = false }: { embedded?: boolean 
     <p className="mb-4 text-sm text-muted-foreground">Arquivar oculta a rota da lista ativa sem apagar eventos ou atribuições; ela pode ser restaurada quando necessário.</p>
     {loadError && <p role="alert" className="mb-4 text-sm text-danger">{loadError}</p>}
     {error && !form && !assignment && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
-    {loading ? <p className="text-sm text-muted-foreground">Carregando rotas da base operacional…</p> : !list.length ? <EmptyState title={archiveView === "archived" ? "Nenhuma rota arquivada" : "Nenhuma rota ativa encontrada"} text="Ajuste a busca ou os filtros." /> : <div className="divide-y border-y">{list.map((r) => {
+    {loading ? <p className="text-sm text-muted-foreground">Carregando rotas da base operacional…</p> : !list.length ? <EmptyState title={archiveView === "archived" ? "Nenhuma rota arquivada" : "Nenhuma rota ativa encontrada"} text="Ajuste a busca ou os filtros." /> : <div className="divide-y divide-foreground/15 rounded-xl border-2 border-foreground/50 bg-card px-4 shadow-sm">{list.map((r) => {
       const editable = !r.archivedAt && !r.scheduledAt && canEditRoute(state, r.id);
       const recurrenceLabel = r.recurrence ? `${r.archivedAt ? "Periodicidade suspensa (rota arquivada)" : r.recurrence.active ? (r.recurrence.weekdays.length === 7 ? "Diária" : `Semanal · ${r.recurrence.weekdays.map((day) => weekdayLabels.find((item) => item.day === day)?.label).filter(Boolean).join(", ")}`) : "Periodicidade pausada"} · ${r.recurrence.scheduledTime}` : null;
       return <article key={r.id} className="flex flex-wrap items-center gap-4 py-5">
