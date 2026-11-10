@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { loadSubrouteAdminData } from "@/lib/subroutes.functions";
+import { formatRouteDisplayNumber } from "@/lib/route-identifiers";
 import {
   Activity,
   AlertTriangle,
@@ -11,7 +13,7 @@ import {
 import { fmtDateTime, fmtDuration } from "@/lib/store";
 import { useOperations } from "@/lib/use-operations";
 import { overviewIndicators } from "@/features/dashboard/overview-indicators";
-import { splitDashboardRoutes } from "@/features/dashboard/dashboard-routes";
+import { splitDashboardMotherRoutes } from "@/features/dashboard/dashboard-routes";
 import { PageHeader } from "@/components/admin-ui";
 import { RoutePill, SyncPill } from "@/components/status";
 
@@ -28,6 +30,7 @@ export const Route = createFileRoute("/_authenticated/admin/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  loader: () => loadSubrouteAdminData(),
   component: Overview,
 });
 
@@ -41,17 +44,19 @@ const typeLabel = {
 
 const surface = "rounded-xl border-2 border-foreground/40 bg-card shadow-[0_4px_14px_rgba(0,0,0,0.06)]";
 
-function formatRouteDisplayNumber(value?: number) {
-  if (value == null || !Number.isInteger(value) || value < 1 || value > 999999) return "—";
-  return String(value).padStart(6, "0");
-}
-
 function Overview() {
+  const motherData = Route.useLoaderData();
   const { data: state } = useOperations();
   const { routes, collaborators, vehicles, events } = state;
   const indicators = overviewIndicators(state);
-  const { active, history } = splitDashboardRoutes(routes);
+  const { active, history } = splitDashboardMotherRoutes(routes, motherData.routeGroups, motherData.subroutes);
   const known = events.filter((event) => event.sync === "enviado" || event.sync === "confirmado");
+  const parentForEvent = (routeId: string) => routes.find((item) => item.id === routeId)?.routeGroupId ?? routeId;
+  const pendingMotherCount = new Set([
+    ...known.filter((event) => event.sync === "enviado").map((event) => parentForEvent(event.routeId)),
+    ...state.changes.filter((change) => ["criada", "transmitida", "recebida"].includes(change.status))
+      .map((change) => parentForEvent(change.routeId)),
+  ]).size;
   const recent = [...known].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8);
   const collaboratorById = new Map(collaborators.map((collaborator) => [collaborator.id, collaborator]));
   const vehicleById = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
@@ -59,7 +64,7 @@ function Overview() {
   const summary = [
     {
       label: "Rotas em andamento",
-      value: indicators.routesInProgress,
+      value: active.filter((route) => route.status === "em_andamento").length,
       icon: PlayCircle,
       accent: "text-primary-strong",
     },
@@ -71,7 +76,7 @@ function Overview() {
     },
     {
       label: "Dados a validar",
-      value: indicators.routesPendingValidation,
+      value: pendingMotherCount,
       icon: ClipboardCheck,
       accent: "text-foreground",
     },
@@ -137,7 +142,7 @@ function Overview() {
             {active.map((route) => {
               const collaborator = route.collaboratorId ? collaboratorById.get(route.collaboratorId) : undefined;
               const vehicle = route.vehicleId ? vehicleById.get(route.vehicleId) : undefined;
-              const markers = known.filter((event) => event.routeId === route.id && event.type === "marcador").length;
+              const markers = known.filter((event) => route.memberRouteIds.includes(event.routeId) && event.type === "marcador").length;
 
               return (
                 <article key={route.id} className={surface + " flex min-w-0 flex-col p-5"}>
@@ -151,8 +156,8 @@ function Overview() {
 
                   <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-foreground/20 pt-4">
                     <div className="min-w-0">
-                      <dt className="text-xs text-muted-foreground">ID da rota</dt>
-                      <dd className="mt-1 text-sm font-semibold tabular-nums">{formatRouteDisplayNumber(route.displayNumber)}</dd>
+                      <dt className="text-xs text-muted-foreground">{route.isMotherGroup ? "Sub-rotas" : "ID da rota"}</dt>
+                      <dd className="mt-1 text-sm font-semibold tabular-nums">{route.isMotherGroup ? route.subrouteCount : formatRouteDisplayNumber(route.displayNumber)}</dd>
                     </div>
                     <div>
                       <dt className="text-xs text-muted-foreground">Número de pontos</dt>
@@ -184,13 +189,15 @@ function Overview() {
                       <MapPinCheck className="h-4 w-4" aria-hidden />
                       {markers} de {route.points.length} marcadores recebidos
                     </span>
-                    <Link
-                      to="/admin/rotas/$id"
-                      params={{ id: route.id }}
-                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
-                    >
-                      Ver detalhes <ArrowRight className="h-4 w-4" aria-hidden />
-                    </Link>
+                    {route.isMotherGroup ? (
+                      <Link to="/admin/roteiros" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
+                        Ver detalhes <ArrowRight className="h-4 w-4" aria-hidden />
+                      </Link>
+                    ) : (
+                      <Link to="/admin/rotas/$id" params={{ id: route.id }} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
+                        Ver detalhes <ArrowRight className="h-4 w-4" aria-hidden />
+                      </Link>
+                    )}
                   </div>
                 </article>
               );
@@ -223,14 +230,17 @@ function Overview() {
               <ul className="mt-2 divide-y divide-foreground/10">
                 {history.map((route) => (
                   <li key={route.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                    <Link
-                      to="/admin/rotas/$id"
-                      params={{ id: route.id }}
-                      className="min-w-0 text-sm text-primary hover:underline"
-                    >
-                      <span className="font-semibold">{route.code}</span>
-                      <span className="text-muted-foreground"> · {route.name}</span>
-                    </Link>
+                    {route.isMotherGroup ? (
+                      <Link to="/admin/roteiros" className="min-w-0 text-sm text-primary hover:underline">
+                        <span className="font-semibold">{route.code}</span>
+                        <span className="text-muted-foreground"> · {route.name}</span>
+                      </Link>
+                    ) : (
+                      <Link to="/admin/rotas/$id" params={{ id: route.id }} className="min-w-0 text-sm text-primary hover:underline">
+                        <span className="font-semibold">{route.code}</span>
+                        <span className="text-muted-foreground"> · {route.name}</span>
+                      </Link>
+                    )}
                     <div className="flex flex-wrap items-center gap-2">
                       <RoutePill s={route.status} />
                       {route.startedAt && (
@@ -261,7 +271,7 @@ function Overview() {
                       <span className="min-w-0 text-muted-foreground">
                         <span className="font-semibold text-foreground">{typeLabel[event.type as keyof typeof typeLabel] ?? event.type}</span>
                         {" · "}
-                        {route?.code ?? "Rota indisponível"}
+                        {motherData.routeGroups.find((group) => group.id === route?.routeGroupId)?.code ?? route?.code ?? "Rota indisponível"}
                         {" · "}
                         {fmtDateTime(event.createdAt)}
                       </span>
