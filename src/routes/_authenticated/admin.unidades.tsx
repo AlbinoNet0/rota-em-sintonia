@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { MapPin, Pencil, Plus, Search } from "lucide-react";
+import { MapPin, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
+import { UnitSearchInput, matchesUnitQuery } from "@/components/unit-autocomplete";
 import { LocationMapPicker } from "@/components/location-map-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -25,6 +26,7 @@ function UnitsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
 
@@ -40,7 +42,8 @@ function UnitsPage() {
   }
   useEffect(() => { void refresh(); }, []);
 
-  const filtered = units.filter((unit) => unit.active !== showInactive && `${unit.name} ${unit.address}`.toLowerCase().includes(query.toLowerCase()));
+  const visibleUnits = units.filter((unit) => unit.active !== showInactive);
+  const filtered = visibleUnits.filter((unit) => (!selectedUnitId || unit.id === selectedUnitId) && matchesUnitQuery(unit, query));
   async function save() {
     if (!form) return;
     if (form.lat == null || form.lng == null) { setError("Marque a localização da unidade no mapa."); return; }
@@ -57,14 +60,14 @@ function UnitsPage() {
     <PageHeader title="Unidades" subtitle="Cadastre uma unidade uma vez e reutilize sua localização nas sub-rotas."
       actions={<Button onClick={() => { setError(""); setForm({ id: null, name: "", address: "", active: true }); }}><Plus className="h-4 w-4" />Nova unidade</Button>} />
     <div className="mb-5 flex flex-wrap items-center gap-3">
-      <Button variant={showInactive ? "outline" : "secondary"} onClick={() => setShowInactive(false)}>Ativas ({units.filter((unit) => unit.active).length})</Button>
-      <Button variant={showInactive ? "secondary" : "outline"} onClick={() => setShowInactive(true)}>Inativas ({units.filter((unit) => !unit.active).length})</Button>
-      <div className="relative min-w-0 flex-1 sm:max-w-md"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input aria-label="Buscar unidades" className={inputCls + " pl-9"} placeholder="Buscar por nome ou endereço" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
+      <Button variant={showInactive ? "outline" : "secondary"} onClick={() => { setShowInactive(false); setSelectedUnitId(null); }}>Ativas ({units.filter((unit) => unit.active).length})</Button>
+      <Button variant={showInactive ? "secondary" : "outline"} onClick={() => { setShowInactive(true); setSelectedUnitId(null); }}>Inativas ({units.filter((unit) => !unit.active).length})</Button>
+      <div className="min-w-0 flex-1 sm:max-w-md"><UnitSearchInput id="search-units" ariaLabel="Buscar unidades" units={visibleUnits} value={query} selectedUnitId={selectedUnitId ?? undefined} placeholder="Buscar unidade por nome ou endereço" onValueChange={(text) => { setQuery(text); setSelectedUnitId(null); }} onSelect={(unit) => { setQuery(unit.name); setSelectedUnitId(unit.id); }} /></div>
     </div>
     {error && !form && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
-    {loading ? <p className="text-sm text-muted-foreground">Carregando unidades…</p> : filtered.length === 0 ? <div className="card-surface p-6 text-sm text-muted-foreground">Nenhuma unidade encontrada nesta lista.</div> : (
+    {loading ? <p className="text-sm text-muted-foreground">Carregando unidades…</p> : filtered.length === 0 ? <div className="card-surface border-2 border-black p-6 text-sm text-muted-foreground">Nenhuma unidade encontrada nesta lista.</div> : (
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {filtered.map((unit) => <article key={unit.id} className="card-surface p-5">
+        {filtered.map((unit) => <article key={unit.id} className="card-surface border-2 border-black bg-card p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">{unit.name}</h2><p className="mt-1 text-sm text-muted-foreground">{unit.address}</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${unit.active ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{unit.active ? "Ativa" : "Inativa"}</span></div>
           <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{unit.lat.toFixed(6)}, {unit.lng.toFixed(6)}</p>
           <Button className="mt-4" size="sm" variant="outline" onClick={() => { setError(""); setForm({ ...unit }); }}><Pencil className="h-4 w-4" />Editar unidade</Button>
@@ -72,7 +75,7 @@ function UnitsPage() {
       </div>
     )}
     <Dialog open={!!form} onOpenChange={(open) => !open && setForm(null)}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto !border-2 !border-black sm:max-w-3xl">
         <DialogHeader><DialogTitle>{form?.id ? "Editar unidade" : "Nova unidade"}</DialogTitle><DialogDescription>Nome, endereço e posição usados nas paradas das sub-rotas.</DialogDescription></DialogHeader>
         {form && <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
