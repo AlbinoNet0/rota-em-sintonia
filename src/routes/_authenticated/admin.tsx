@@ -1,5 +1,5 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Users, Truck, Route as RouteIcon, BarChart3, Smartphone, Menu, X, MapPinned, Waypoints } from "lucide-react";
+import { LayoutDashboard, Users, Truck, Route as RouteIcon, BarChart3, Smartphone, Menu, X, MapPinned } from "lucide-react";
 import { useState } from "react";
 import { readAccountAccess } from "@/lib/accounts.functions";
 import { permitsAdministration } from "@/lib/account-schema";
@@ -30,8 +30,7 @@ const nav = [
   { to: "/admin", label: "Visão geral", icon: LayoutDashboard, exact: true },
   { to: "/admin/colaboradores", label: "Colaboradores", icon: Users },
   { to: "/admin/veiculos", label: "Veículos", icon: Truck },
-  { to: "/admin/rotas", label: "Rotas e atribuições", icon: RouteIcon },
-  { to: "/admin/roteiros", label: "Rotas e sub-rotas", icon: Waypoints },
+  { to: "/admin/roteiros", label: "Rotas", icon: RouteIcon },
   { to: "/admin/unidades", label: "Unidades", icon: MapPinned },
   { to: "/admin/relatorios", label: "Relatórios", icon: BarChart3 },
   { to: "/admin/contas", label: "Acessos", icon: Users },
@@ -52,7 +51,7 @@ function AdminLayout() {
       </Link>
       <ul className="space-y-1">
         {nav.map((n) => {
-          const active = isActive(n.to, "exact" in n ? n.exact : false);
+          const active = isActive(n.to, "exact" in n ? n.exact : false) || (n.to === "/admin/roteiros" && path.startsWith("/admin/rotas"));
           return (
             <li key={n.to}>
               <Link to={n.to} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined}

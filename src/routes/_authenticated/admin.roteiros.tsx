@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
+import { RouteExecutionsPanel } from "@/features/routes/route-executions-panel";
 import { CalendarDays, ChevronDown, ChevronUp, Pencil, Plus, Route as RouteIcon, UserRoundCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
@@ -26,6 +27,7 @@ const days = [{ id: 1, label: "Segunda" }, { id: 2, label: "Terça" }, { id: 3, 
 const today = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date());
 const newStop = (): Stop => ({ id: `s${crypto.randomUUID().replaceAll("-", "")}`, unitId: "", arrivalTime: null, departureTime: null });
 const timeValue = (value: string | null | undefined) => value ? value.slice(0, 5) : null;
+const stopFieldCls = `${inputCls} !border-2 !border-black focus-visible:!ring-black/30`;
 const normalizeStops = (stops: Stop[]) => stops.map((stop, index) => ({
   ...stop,
   arrivalTime: index === 0 ? null : stop.arrivalTime,
@@ -51,6 +53,7 @@ function RouteGroupsPage() {
   const [subrouteForm, setSubrouteForm] = useState<SubrouteForm | null>(null);
   const [assignment, setAssignment] = useState<{ kind: "route" | "subroute"; id: string; title: string; collaboratorId: string; vehicleId?: string } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [section, setSection] = useState<"structure" | "executions">("structure");
 
   async function refresh() {
     setLoading(true);
@@ -126,15 +129,33 @@ function RouteGroupsPage() {
   const availableVehicles = vehicles.filter((vehicle) => (vehicle.status === "disponivel" && !vehicle.archived_at) || vehicle.id === assignment?.vehicleId);
 
   return <>
-    <PageHeader title="Rotas e sub-rotas" subtitle="Atribua a rota para herdar o colaborador em todas as sub-rotas ou defina uma exceção individual."
-      actions={<Button onClick={() => { setError(""); setGroupForm({ id: null, code: "", name: "" }); }}><Plus className="h-4 w-4" />Nova rota</Button>} />
+    <PageHeader title="Rotas" subtitle="Gerencie em um só lugar a estrutura das rotas, seus responsáveis, as execuções e o histórico." />
+    <div role="tablist" aria-label="Áreas de gestão de rotas" className="mb-7 grid gap-2 rounded-xl border-2 border-foreground/50 bg-card p-2 shadow-sm sm:grid-cols-2">
+      <button type="button" role="tab" id="route-structure-tab" aria-controls="route-structure-panel"
+        aria-selected={section === "structure"}
+        onClick={() => { setSection("structure"); setError(""); setGroupForm(null); setSubrouteForm(null); setAssignment(null); }}
+        className={`rounded-lg px-4 py-3 text-left text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${section === "structure" ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground hover:bg-muted"}`}>
+        <span className="block">Rotas-mãe e sub-rotas</span>
+        <span className={`mt-1 block text-xs font-normal ${section === "structure" ? "text-primary-foreground/80" : "text-muted-foreground"}`}>Estrutura, unidades, horários e atribuição padrão</span>
+      </button>
+      <button type="button" role="tab" id="route-executions-tab" aria-controls="route-executions-panel"
+        aria-selected={section === "executions"}
+        onClick={() => { setSection("executions"); setError(""); setGroupForm(null); setSubrouteForm(null); setAssignment(null); }}
+        className={`rounded-lg px-4 py-3 text-left text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${section === "executions" ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground hover:bg-muted"}`}>
+        <span className="block">Execuções e rotas avulsas</span>
+        <span className={`mt-1 block text-xs font-normal ${section === "executions" ? "text-primary-foreground/80" : "text-muted-foreground"}`}>Acompanhamento, histórico e atribuições por execução</span>
+      </button>
+    </div>
+    {section === "structure" ? <section role="tabpanel" id="route-structure-panel" aria-labelledby="route-structure-tab">
+    <PageHeader title="Rotas-mãe e sub-rotas" subtitle="A atribuição da rota-mãe é herdada pelas sub-rotas, salvo exceções individuais."
+      actions={<Button onClick={() => { setError(""); setGroupForm({ id: null, code: "", name: "" }); }}><Plus className="h-4 w-4" />Nova rota-mãe</Button>} />
     {error && !groupForm && !subrouteForm && !assignment && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
     {loading ? <p className="text-sm text-muted-foreground">Carregando rotas e sub-rotas…</p> : groups.length === 0 ? <div className="card-surface p-6"><p className="font-medium">Nenhuma rota configurada com sub-rotas ainda.</p><p className="mt-1 text-sm text-muted-foreground">Cadastre primeiro as unidades na aba Unidades e depois crie a rota principal.</p></div> : (
       <div className="space-y-4">
         {groups.map((group) => {
           const children = subroutes.filter((subroute) => subroute.route_group_id === group.id);
           const defaultPerson = group.collaborator_id ? collaboratorMap.get(group.collaborator_id) : null;
-          return <article key={group.id} className="card-surface overflow-hidden">
+          return <article key={group.id} className="card-surface overflow-hidden border-2 border-foreground/50 shadow-sm">
             <div className="flex flex-wrap items-start gap-4 p-5">
               <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><RouteIcon className="h-4 w-4 text-primary" /><span className="text-xs font-bold text-primary">{group.code}</span><span className="rounded-full bg-muted px-2 py-0.5 text-xs">{children.length} sub-rota(s)</span></div><h2 className="mt-1 text-lg font-semibold">{group.name}</h2><p className="mt-1 text-sm text-muted-foreground">Atribuição padrão: {defaultPerson ? `${defaultPerson.name} · ${defaultPerson.matricula}` : "Sem colaborador"} · Veículo: {group.vehicle_id ? vehicleMap.get(group.vehicle_id)?.plate ?? "—" : "Sem veículo"}</p></div>
               <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setGroupForm({ id: group.id, code: group.code, name: group.name })}><Pencil className="h-4 w-4" />Editar</Button><Button variant="outline" onClick={() => setAssignment({ kind: "route", id: group.id, title: `${group.code} · ${group.name}`, collaboratorId: group.collaborator_id ?? "", vehicleId: group.vehicle_id ?? "" })}><Users className="h-4 w-4" />Atribuir rota</Button><Button onClick={() => openSubroute(group)}><Plus className="h-4 w-4" />Adicionar sub-rota</Button></div>
@@ -169,18 +190,18 @@ function RouteGroupsPage() {
       {error && groupForm && <p role="alert" className="text-sm text-danger">{error}</p>}<DialogFooter><Button variant="outline" onClick={() => setGroupForm(null)}>Cancelar</Button><Button disabled={busy} onClick={saveGroup}>{busy ? "Salvando…" : "Salvar rota"}</Button></DialogFooter>
     </DialogContent></Dialog>
 
-    <Dialog open={!!subrouteForm} onOpenChange={(open) => !open && setSubrouteForm(null)}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>{subrouteForm?.id ? "Editar sub-rota" : "Cadastrar sub-rota"}</DialogTitle><DialogDescription>Selecione dias, unidades em ordem e os horários previstos para cada parada.</DialogDescription></DialogHeader>
+    <Dialog open={!!subrouteForm} onOpenChange={(open) => !open && setSubrouteForm(null)}><DialogContent className="max-h-[92dvh] overflow-y-auto !border-2 !border-black sm:max-w-3xl"><DialogHeader><DialogTitle>{subrouteForm?.id ? "Editar sub-rota" : "Cadastrar sub-rota"}</DialogTitle><DialogDescription>Selecione dias, unidades em ordem e os horários previstos para cada parada.</DialogDescription></DialogHeader>
       {subrouteForm && <div className="space-y-5">
         <Field id="subroute-name" label="Apelido da sub-rota"><input id="subroute-name" className={inputCls} value={subrouteForm.name} onChange={(event) => setSubrouteForm({ ...subrouteForm, name: event.target.value })} /></Field>
         <fieldset><legend className="mb-2 text-sm font-semibold">Dias de execução</legend><div className="flex flex-wrap gap-2">{days.map((day) => <label key={day.id} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"><input type="checkbox" checked={subrouteForm.weekdays.includes(day.id)} onChange={(event) => setSubrouteForm({ ...subrouteForm, weekdays: event.target.checked ? [...subrouteForm.weekdays, day.id].sort((a, b) => a - b) : subrouteForm.weekdays.filter((value) => value !== day.id) })} />{day.label}</label>)}</div></fieldset>
         <div className="grid gap-4 sm:grid-cols-2"><Field id="subroute-start" label="Iniciar a partir de"><input id="subroute-start" type="date" className={inputCls} value={subrouteForm.startsOn} onChange={(event) => setSubrouteForm({ ...subrouteForm, startsOn: event.target.value })} /></Field><Field id="subroute-end" label="Encerrar em (opcional)"><input id="subroute-end" type="date" min={subrouteForm.startsOn} className={inputCls} value={subrouteForm.endsOn} onChange={(event) => setSubrouteForm({ ...subrouteForm, endsOn: event.target.value })} /></Field></div>
         <div className="flex items-center justify-between gap-3"><div><h3 className="font-semibold">Unidades e horários</h3><p className="text-xs text-muted-foreground">Primeira: somente saída. Última: somente chegada. Intermediárias: chegada e saída.</p></div><Button type="button" size="sm" variant="outline" onClick={() => setSubrouteForm({ ...subrouteForm, stops: normalizeStops([...subrouteForm.stops, newStop()]) })}><Plus className="h-4 w-4" />Adicionar unidade</Button></div>
-        <div className="space-y-3">{subrouteForm.stops.map((stop, index) => {
+        <div className="space-y-3" aria-label="Organização das unidades e horários">{subrouteForm.stops.map((stop, index) => {
           const first = index === 0; const last = index === subrouteForm.stops.length - 1;
-          return <div key={stop.id} className="rounded-xl border bg-muted/20 p-4"><div className="mb-3 flex items-center justify-between"><p className="text-sm font-semibold">{index + 1}. {first ? "Ponto de saída" : last ? "Ponto de chegada" : "Parada intermediária"}</p><div className="flex gap-1"><Button type="button" size="icon" variant="ghost" aria-label="Mover unidade para cima" disabled={first} onClick={() => { const next = [...subrouteForm.stops]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; setSubrouteForm({ ...subrouteForm, stops: normalizeStops(next) }); }}><ChevronUp className="h-4 w-4" /></Button><Button type="button" size="icon" variant="ghost" aria-label="Mover unidade para baixo" disabled={last} onClick={() => { const next = [...subrouteForm.stops]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; setSubrouteForm({ ...subrouteForm, stops: normalizeStops(next) }); }}><ChevronDown className="h-4 w-4" /></Button><Button type="button" size="sm" variant="outline" disabled={subrouteForm.stops.length <= 2} onClick={() => setSubrouteForm({ ...subrouteForm, stops: normalizeStops(subrouteForm.stops.filter((item) => item.id !== stop.id)) })}>Remover</Button></div></div>
-            <div className="grid gap-3 sm:grid-cols-[1fr_150px_150px]"><Field id={`stop-unit-${stop.id}`} label="Unidade"><select id={`stop-unit-${stop.id}`} className={inputCls} value={stop.unitId} onChange={(event) => setSubrouteForm({ ...subrouteForm, stops: subrouteForm.stops.map((item) => item.id === stop.id ? { ...item, unitId: event.target.value } : item) })}><option value="">Selecione uma unidade</option>{units.filter((unit) => unit.active).map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.address}</option>)}</select></Field>
-              {!first && <Field id={`stop-arrival-${stop.id}`} label="Chegada"><input id={`stop-arrival-${stop.id}`} type="time" className={inputCls} value={stop.arrivalTime ?? ""} onChange={(event) => setSubrouteForm({ ...subrouteForm, stops: subrouteForm.stops.map((item) => item.id === stop.id ? { ...item, arrivalTime: event.target.value || null } : item) })} /></Field>}
-              {!last && <Field id={`stop-departure-${stop.id}`} label="Saída"><input id={`stop-departure-${stop.id}`} type="time" className={inputCls} value={stop.departureTime ?? ""} onChange={(event) => setSubrouteForm({ ...subrouteForm, stops: subrouteForm.stops.map((item) => item.id === stop.id ? { ...item, departureTime: event.target.value || null } : item) })} /></Field>}
+          return <div key={stop.id} className="rounded-xl border-2 border-black bg-card p-4 shadow-sm"><div className="mb-3 flex items-center justify-between"><p className="text-sm font-semibold">{index + 1}. {first ? "Ponto de saída" : last ? "Ponto de chegada" : "Parada intermediária"}</p><div className="flex gap-1"><Button type="button" size="icon" variant="ghost" aria-label="Mover unidade para cima" disabled={first} onClick={() => { const next = [...subrouteForm.stops]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; setSubrouteForm({ ...subrouteForm, stops: normalizeStops(next) }); }}><ChevronUp className="h-4 w-4" /></Button><Button type="button" size="icon" variant="ghost" aria-label="Mover unidade para baixo" disabled={last} onClick={() => { const next = [...subrouteForm.stops]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; setSubrouteForm({ ...subrouteForm, stops: normalizeStops(next) }); }}><ChevronDown className="h-4 w-4" /></Button><Button type="button" size="sm" variant="outline" disabled={subrouteForm.stops.length <= 2} onClick={() => setSubrouteForm({ ...subrouteForm, stops: normalizeStops(subrouteForm.stops.filter((item) => item.id !== stop.id)) })}>Remover</Button></div></div>
+            <div className="grid gap-3 sm:grid-cols-[1fr_150px_150px]"><Field id={`stop-unit-${stop.id}`} label="Unidade"><select id={`stop-unit-${stop.id}`} className={stopFieldCls} value={stop.unitId} onChange={(event) => setSubrouteForm({ ...subrouteForm, stops: subrouteForm.stops.map((item) => item.id === stop.id ? { ...item, unitId: event.target.value } : item) })}><option value="">Selecione uma unidade</option>{units.filter((unit) => unit.active).map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.address}</option>)}</select></Field>
+              {!first && <Field id={`stop-arrival-${stop.id}`} label="Chegada"><input id={`stop-arrival-${stop.id}`} type="time" className={stopFieldCls} value={stop.arrivalTime ?? ""} onChange={(event) => setSubrouteForm({ ...subrouteForm, stops: subrouteForm.stops.map((item) => item.id === stop.id ? { ...item, arrivalTime: event.target.value || null } : item) })} /></Field>}
+              {!last && <Field id={`stop-departure-${stop.id}`} label="Saída"><input id={`stop-departure-${stop.id}`} type="time" className={stopFieldCls} value={stop.departureTime ?? ""} onChange={(event) => setSubrouteForm({ ...subrouteForm, stops: subrouteForm.stops.map((item) => item.id === stop.id ? { ...item, departureTime: event.target.value || null } : item) })} /></Field>}
             </div>
           </div>;
         })}</div>
@@ -194,5 +215,8 @@ function RouteGroupsPage() {
         {assignment.kind === "route" && <Field id="assign-vehicle" label="Veículo (opcional)"><select id="assign-vehicle" className={inputCls} value={assignment.vehicleId ?? ""} onChange={(event) => setAssignment({ ...assignment, vehicleId: event.target.value })}><option value="">Sem veículo</option>{availableVehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.plate} · {vehicle.model}</option>)}</select></Field>}</div>}
       {error && assignment && <p role="alert" className="text-sm text-danger">{error}</p>}<DialogFooter><Button variant="outline" onClick={() => setAssignment(null)}>Cancelar</Button><Button disabled={busy} onClick={saveAssignment}>{busy ? "Salvando…" : "Salvar atribuição"}</Button></DialogFooter>
     </DialogContent></Dialog>
+    </section> : <section role="tabpanel" id="route-executions-panel" aria-labelledby="route-executions-tab">
+      <RouteExecutionsPanel embedded />
+    </section>}
   </>;
 }

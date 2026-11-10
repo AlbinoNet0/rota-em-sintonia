@@ -131,7 +131,7 @@ function Overview() {
             to="/admin/roteiros"
             className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
           >
-            Gerenciar rotas-mãe <ArrowRight className="h-4 w-4" aria-hidden />
+            Gerenciar rotas <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>
 
