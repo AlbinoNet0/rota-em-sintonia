@@ -1,11 +1,13 @@
 import type { AppState, ChangeRequest, ChangeStatus, Collaborator, EventType, OpEvent, Point, Route, RouteStatus, Vehicle, VehicleStatus } from "./store";
+import { formatRouteDisplayNumber } from "./route-identifiers";
 
 export type OperationsData = Pick<AppState, "collaborators" | "vehicles" | "routes" | "events" | "changes">;
 
 type Rows = {
   collaborators: { id: string; name: string; matricula: string; phone: string; status: string }[];
   vehicles: { id: string; plate: string; model: string; capacity: string; status: string; archived_at: string | null }[];
-  routes: { id: string; display_number: number; code: string; name: string; status: string; collaborator_id: string | null; vehicle_id: string | null; version: number; started_at: string | null; finished_at: string | null; scheduled_for: string | null; scheduled_at: string | null; archived_at: string | null }[];
+  routes: { id: string; display_number: number; code: string; name: string; status: string; collaborator_id: string | null; vehicle_id: string | null; version: number; started_at: string | null; finished_at: string | null; scheduled_for: string | null; scheduled_at: string | null; archived_at: string | null; route_group_id: string | null; subroute_id: string | null; schedule_id: string | null }[];
+  subroutes?: { id: string; code: string }[];
   schedules: { id: string; route_id: string; weekdays: number[]; starts_on: string; ends_on: string | null; scheduled_time: string; time_zone: string; active: boolean }[];
   points: { id: string; route_id: string; route_version: number; position: number; name: string; address: string; lat: number | null; lng: number | null }[];
   events: { id: string; route_id: string; collaborator_id: string; event_type: string; point_id: string | null; note: string | null; category: string | null; lat: number | null; lng: number | null; accuracy: number | null; occurred_at: string; received_at: string }[];
@@ -36,10 +38,18 @@ function asPoints(value: unknown): Point[] {
 }
 
 export function mapOperations(rows: Rows): OperationsData {
+  const subrouteCodes = new Map((rows.subroutes ?? []).map((s) => [s.id, s.code]));
   const routes: Route[] = rows.routes.map((r) => ({
     id: r.id,
     displayNumber: r.display_number,
-    code: r.code,
+    code: r.subroute_id
+      ? (subrouteCodes.get(r.subroute_id) ?? `SR-${formatRouteDisplayNumber(r.display_number)}`)
+      : r.schedule_id
+        ? `RT-${formatRouteDisplayNumber(r.display_number)}`
+        : r.code,
+    routeGroupId: r.route_group_id ?? undefined,
+    subrouteId: r.subroute_id ?? undefined,
+    scheduleId: r.schedule_id ?? undefined,
     name: r.name,
     status: r.status as RouteStatus,
     collaboratorId: r.collaborator_id ?? undefined,

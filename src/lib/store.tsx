@@ -14,6 +14,7 @@ export interface Route {
   id: string; code: string; name: string; points: Point[]; status: RouteStatus; displayNumber?: number | undefined;
   collaboratorId?: string | undefined; vehicleId?: string | undefined; startedAt?: string | undefined; finishedAt?: string | undefined; version: number; archivedAt?: string | undefined;
   scheduledFor?: string | undefined; scheduledAt?: string | undefined; recurrence?: RouteRecurrence | undefined;
+  routeGroupId?: string | undefined; subrouteId?: string | undefined; scheduleId?: string | undefined;
 }
 export interface RouteRecurrence {
   id: string; routeId: string; weekdays: number[]; startsOn: string; endsOn?: string | undefined;

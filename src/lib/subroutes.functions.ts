@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireAdministrator } from "./account-security";
+import { routeCodeInput } from "./route-identifiers";
 
 const id = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -17,7 +18,7 @@ const unitInput = z.object({
 
 const routeGroupInput = z.object({
   id: id.nullable(),
-  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9-]{1,29}$/),
+  code: routeCodeInput.or(z.literal("")),
   name: z.string().trim().min(2).max(120),
 });
 
@@ -67,7 +68,7 @@ export const loadSubrouteAdminData = createServerFn({ method: "GET" })
     const [units, groups, subroutes, stops, collaborators, vehicles] = await Promise.all([
       context.supabase.from("units").select("id,name,address,lat,lng,active,updated_at").order("name"),
       context.supabase.from("route_groups").select("id,code,name,collaborator_id,vehicle_id,active,archived_at,version").is("archived_at", null).order("code"),
-      context.supabase.from("route_subroutes").select("id,route_group_id,name,weekdays,starts_on,ends_on,active,collaborator_override_id,archived_at,version").is("archived_at", null).order("name"),
+      context.supabase.from("route_subroutes").select("id,code,route_group_id,name,weekdays,starts_on,ends_on,active,collaborator_override_id,archived_at,version").is("archived_at", null).order("name"),
       context.supabase.from("route_subroute_stops").select("id,subroute_id,unit_id,position,arrival_time,departure_time").order("position"),
       context.supabase.from("collaborators").select("id,name,matricula,status").order("name"),
       context.supabase.from("vehicles").select("id,plate,model,status,archived_at").order("plate"),

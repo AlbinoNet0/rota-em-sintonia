@@ -3,6 +3,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireAdministrator } from "./account-security";
 import { mapOperations, operationErrorMessage } from "./operations-mapping";
+import { routeCodeInput } from "./route-identifiers";
 import type { OpEvent } from "./store";
 
 const id = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
@@ -19,7 +20,7 @@ const routePointSchema = pointSchema.extend({
 });
 export const routeInputSchema = z.object({
   id: id.optional(),
-  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9-]{1,29}$/, "Código inválido"),
+  code: routeCodeInput,
   name: z.string().trim().min(2).max(120),
   points: z.array(routePointSchema).min(1).max(100),
   expectedVersion: z.number().int().positive().optional(),
@@ -58,10 +59,10 @@ export const loadOperations = createServerFn({ method: "GET" })
     const s = context.supabase;
     const materialized = await s.rpc("admin_materialize_route_occurrences");
     if (materialized.error) throw new Error("INTERNAL: Não foi possível preparar as próximas execuções periódicas.");
-    const [c, v, r, p, e, ch, schedules] = await Promise.all([
+    const [c, v, r, p, e, ch, schedules, subrouteDefs] = await Promise.all([
       s.from("collaborators").select("id,name,matricula,phone,status").order("name"),
       s.from("vehicles").select("id,plate,model,capacity,status,archived_at").order("plate"),
-      s.from("routes").select("id,display_number,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at").order("code"),
+      s.from("routes").select("id,display_number,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at,route_group_id,subroute_id,schedule_id").order("display_number"),
       s.from("route_points").select("id,route_id,route_version,position,name,address,lat,lng"),
       s
         .from("route_events")
@@ -72,8 +73,9 @@ export const loadOperations = createServerFn({ method: "GET" })
         .order("occurred_at"),
       s.from("route_changes").select("id,route_id,description,new_points,status,expires_at,created_at,responded_at").order("created_at"),
       s.from("route_schedules").select("id,route_id,weekdays,starts_on,ends_on,scheduled_time,time_zone,active"),
+      s.from("route_subroutes").select("id,code"),
     ]);
-    const err = c.error || v.error || r.error || p.error || e.error || ch.error || schedules.error;
+    const err = c.error || v.error || r.error || p.error || e.error || ch.error || schedules.error || subrouteDefs.error;
     if (err) throw new Error("INTERNAL: Não foi possível consultar a base operacional.");
     return mapOperations({
       collaborators: c.data ?? [],
@@ -83,6 +85,7 @@ export const loadOperations = createServerFn({ method: "GET" })
       schedules: schedules.data ?? [],
       events: e.data ?? [],
       changes: ch.data ?? [],
+      subroutes: subrouteDefs.data ?? [],
     });
   });
 
