@@ -1,5 +1,5 @@
 import type { AppState, ChangeRequest, ChangeStatus, Collaborator, EventType, OpEvent, Point, Route, RouteStatus, Vehicle, VehicleStatus } from "./store";
-import { formatRouteDisplayNumber } from "./route-identifiers";
+import { formatSubrouteNumber } from "./route-identifiers";
 
 export type OperationsData = Pick<AppState, "collaborators" | "vehicles" | "routes" | "events" | "changes">;
 
@@ -43,7 +43,7 @@ export function mapOperations(rows: Rows): OperationsData {
     id: r.id,
     displayNumber: r.display_number,
     code: r.subroute_id
-      ? (subrouteCodes.get(r.subroute_id) ?? `SR-${formatRouteDisplayNumber(r.display_number)}`)
+      ? (subrouteCodes.get(r.subroute_id) ?? `SR-${formatSubrouteNumber(r.display_number)}`)
       : r.schedule_id
         ? `RT-${formatRouteDisplayNumber(r.display_number)}`
         : r.code,

@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { executionLabel, formatRouteDisplayNumber, routeCodeInput } from "@/lib/route-identifiers";
+import { executionLabel, formatRouteDisplayNumber, formatSubrouteNumber, routeCodeInput, subrouteCodeInput } from "@/lib/route-identifiers";
 
 describe("Identificadores operacionais", () => {
+  it("aceita códigos SR de até seis algarismos e rejeita hashes", () => {
+    expect(subrouteCodeInput.parse("SR-1")).toBe("SR-000001");
+    expect(subrouteCodeInput.parse("SR-999999")).toBe("SR-999999");
+    for (const code of ["SR-000000", "SR-1000000", "SR-a94b6", "SR-abcdef1234"]) {
+      expect(subrouteCodeInput.safeParse(code).success).toBe(false);
+    }
+    expect(formatSubrouteNumber(13)).toBe("000013");
+    expect(formatSubrouteNumber(1000000)).toBe("—");
+  });
   it("normaliza RT-001 para RT-0001", () => expect(routeCodeInput.parse("RT-001")).toBe("RT-0001"));
   it("aceita 9999 e rejeita zero e cinco algarismos", () => {
     expect(routeCodeInput.parse("9999")).toBe("RT-9999");
