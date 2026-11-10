@@ -225,6 +225,60 @@ export type Database = {
           },
         ]
       }
+      route_groups: {
+        Row: {
+          active: boolean
+          archived_at: string | null
+          code: string
+          collaborator_id: string | null
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+          vehicle_id: string | null
+          version: number
+        }
+        Insert: {
+          active?: boolean
+          archived_at?: string | null
+          code: string
+          collaborator_id?: string | null
+          created_at?: string
+          id: string
+          name: string
+          updated_at?: string
+          vehicle_id?: string | null
+          version?: number
+        }
+        Update: {
+          active?: boolean
+          archived_at?: string | null
+          code?: string
+          collaborator_id?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          vehicle_id?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "route_groups_collaborator_id_fkey"
+            columns: ["collaborator_id"]
+            isOneToOne: false
+            referencedRelation: "collaborators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "route_groups_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       route_points: {
         Row: {
           address: string
@@ -319,146 +373,47 @@ export type Database = {
           },
         ]
       }
-      routes: {
+      route_subroute_stops: {
         Row: {
-          archived_at: string | null
-          archived_by: string | null
-          assignment_source: string | null
-          code: string
-          collaborator_id: string | null
-          display_number: number
-          finished_at: string | null
+          arrival_time: string | null
+          departure_time: string | null
           id: string
-          name: string
-          route_group_id: string | null
-          schedule_id: string | null
-          scheduled_at: string | null
-          scheduled_for: string | null
-          subroute_id: string | null
-          started_at: string | null
-          status: string
-          updated_at: string
-          vehicle_id: string | null
-          version: number
+          position: number
+          subroute_id: string
+          unit_id: string
         }
         Insert: {
-          archived_at?: string | null
-          archived_by?: string | null
-          assignment_source?: string | null
-          code: string
-          collaborator_id?: string | null
-          display_number?: never
-          finished_at?: string | null
+          arrival_time?: string | null
+          departure_time?: string | null
           id: string
-          name: string
-          route_group_id?: string | null
-          schedule_id?: string | null
-          scheduled_at?: string | null
-          scheduled_for?: string | null
-          subroute_id?: string | null
-          started_at?: string | null
-          status?: string
-          updated_at?: string
-          vehicle_id?: string | null
-          version?: number
+          position: number
+          subroute_id: string
+          unit_id: string
         }
         Update: {
-          archived_at?: string | null
-          archived_by?: string | null
-          assignment_source?: string | null
-          code?: string
-          collaborator_id?: string | null
-          display_number?: never
-          finished_at?: string | null
+          arrival_time?: string | null
+          departure_time?: string | null
           id?: string
-          name?: string
-          route_group_id?: string | null
-          schedule_id?: string | null
-          scheduled_at?: string | null
-          scheduled_for?: string | null
-          subroute_id?: string | null
-          started_at?: string | null
-          status?: string
-          updated_at?: string
-          vehicle_id?: string | null
-          version?: number
+          position?: number
+          subroute_id?: string
+          unit_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "routes_collaborator_id_fkey"
-            columns: ["collaborator_id"]
-            isOneToOne: false
-            referencedRelation: "collaborators"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "routes_schedule_id_fkey"
-            columns: ["schedule_id"]
-            isOneToOne: false
-            referencedRelation: "route_schedules"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "routes_route_group_id_fkey"
-            columns: ["route_group_id"]
-            isOneToOne: false
-            referencedRelation: "route_groups"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "routes_subroute_id_fkey"
+            foreignKeyName: "route_subroute_stops_subroute_id_fkey"
             columns: ["subroute_id"]
             isOneToOne: false
             referencedRelation: "route_subroutes"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "routes_vehicle_id_fkey"
-            columns: ["vehicle_id"]
+            foreignKeyName: "route_subroute_stops_unit_id_fkey"
+            columns: ["unit_id"]
             isOneToOne: false
-            referencedRelation: "vehicles"
+            referencedRelation: "units"
             referencedColumns: ["id"]
           },
         ]
-      }
-      route_groups: {
-        Row: {
-          active: boolean
-          archived_at: string | null
-          code: string
-          collaborator_id: string | null
-          created_at: string
-          id: string
-          name: string
-          updated_at: string
-          vehicle_id: string | null
-          version: number
-        }
-        Insert: {
-          active?: boolean
-          archived_at?: string | null
-          code: string
-          collaborator_id?: string | null
-          created_at?: string
-          id: string
-          name: string
-          updated_at?: string
-          vehicle_id?: string | null
-          version?: number
-        }
-        Update: {
-          active?: boolean
-          archived_at?: string | null
-          code?: string
-          collaborator_id?: string | null
-          created_at?: string
-          id?: string
-          name?: string
-          updated_at?: string
-          vehicle_id?: string | null
-          version?: number
-        }
-        Relationships: []
       }
       route_subroutes: {
         Row: {
@@ -503,32 +458,143 @@ export type Database = {
           version?: number
           weekdays?: number[]
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "route_subroutes_collaborator_override_id_fkey"
+            columns: ["collaborator_override_id"]
+            isOneToOne: false
+            referencedRelation: "collaborators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "route_subroutes_route_group_id_fkey"
+            columns: ["route_group_id"]
+            isOneToOne: false
+            referencedRelation: "route_groups"
+            referencedColumns: ["id"]
+          },
+        ]
       }
-      route_subroute_stops: {
+      routes: {
         Row: {
-          arrival_time: string | null
-          departure_time: string | null
+          archived_at: string | null
+          archived_by: string | null
+          assignment_source: string | null
+          code: string
+          collaborator_id: string | null
+          display_number: number
+          finished_at: string | null
           id: string
-          position: number
-          subroute_id: string
-          unit_id: string
+          name: string
+          route_group_id: string | null
+          schedule_id: string | null
+          scheduled_at: string | null
+          scheduled_for: string | null
+          started_at: string | null
+          status: string
+          subroute_id: string | null
+          updated_at: string
+          vehicle_id: string | null
+          version: number
         }
         Insert: {
-          arrival_time?: string | null
-          departure_time?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
+          assignment_source?: string | null
+          code: string
+          collaborator_id?: string | null
+          display_number?: never
+          finished_at?: string | null
           id: string
-          position: number
-          subroute_id: string
-          unit_id: string
+          name: string
+          route_group_id?: string | null
+          schedule_id?: string | null
+          scheduled_at?: string | null
+          scheduled_for?: string | null
+          started_at?: string | null
+          status?: string
+          subroute_id?: string | null
+          updated_at?: string
+          vehicle_id?: string | null
+          version?: number
         }
         Update: {
-          arrival_time?: string | null
-          departure_time?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
+          assignment_source?: string | null
+          code?: string
+          collaborator_id?: string | null
+          display_number?: never
+          finished_at?: string | null
           id?: string
-          position?: number
-          subroute_id?: string
-          unit_id?: string
+          name?: string
+          route_group_id?: string | null
+          schedule_id?: string | null
+          scheduled_at?: string | null
+          scheduled_for?: string | null
+          started_at?: string | null
+          status?: string
+          subroute_id?: string | null
+          updated_at?: string
+          vehicle_id?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "routes_collaborator_id_fkey"
+            columns: ["collaborator_id"]
+            isOneToOne: false
+            referencedRelation: "collaborators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "routes_route_group_id_fkey"
+            columns: ["route_group_id"]
+            isOneToOne: false
+            referencedRelation: "route_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "routes_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "route_schedules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "routes_subroute_id_fkey"
+            columns: ["subroute_id"]
+            isOneToOne: false
+            referencedRelation: "route_subroutes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "routes_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      security_events: {
+        Row: {
+          actor_id: string
+          created_at: string
+          event: string
+          id: string
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          event: string
+          id?: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          event?: string
+          id?: string
         }
         Relationships: []
       }
@@ -562,27 +628,6 @@ export type Database = {
           lng?: number
           name?: string
           updated_at?: string
-        }
-        Relationships: []
-      }
-      security_events: {
-        Row: {
-          actor_id: string
-          created_at: string
-          event: string
-          id: string
-        }
-        Insert: {
-          actor_id: string
-          created_at?: string
-          event: string
-          id?: string
-        }
-        Update: {
-          actor_id?: string
-          created_at?: string
-          event?: string
-          id?: string
         }
         Relationships: []
       }
@@ -660,11 +705,15 @@ export type Database = {
         Returns: Json
       }
       admin_assign_route_group: {
-        Args: { _collaborator_id: string | null; _route_group_id: string; _vehicle_id: string | null }
+        Args: {
+          _collaborator_id: string
+          _route_group_id: string
+          _vehicle_id: string
+        }
         Returns: Json
       }
       admin_assign_subroute: {
-        Args: { _collaborator_id: string | null; _subroute_id: string }
+        Args: { _collaborator_id: string; _subroute_id: string }
         Returns: Json
       }
       admin_link_collaborator: {
@@ -682,6 +731,10 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_save_route_group: {
+        Args: { _code: string; _id: string; _name: string }
+        Returns: Json
+      }
       admin_save_route_schedule: {
         Args: {
           _active: boolean
@@ -693,15 +746,11 @@ export type Database = {
         }
         Returns: Json
       }
-      admin_save_route_group: {
-        Args: { _id: string | null; _code: string; _name: string }
-        Returns: Json
-      }
       admin_save_subroute: {
         Args: {
           _active: boolean
-          _ends_on: string | null
-          _id: string | null
+          _ends_on: string
+          _id: string
           _name: string
           _route_group_id: string
           _starts_on: string
@@ -712,9 +761,9 @@ export type Database = {
       }
       admin_save_unit: {
         Args: {
-          _active: boolean
+          _active?: boolean
           _address: string
-          _id: string | null
+          _id: string
           _lat: number
           _lng: number
           _name: string
