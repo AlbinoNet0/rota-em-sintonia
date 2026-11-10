@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Check, Search } from "lucide-react";
 import { inputCls } from "@/components/admin-ui";
 
@@ -63,13 +64,10 @@ export function UnitSearchInput({
   }
 
   return (
-    <div
-      className="relative min-w-0"
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
-      }}
-    >
-      <div className="relative">
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverAnchor asChild>
+      <div className="relative min-w-0">
+        <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <input
           id={id}
@@ -113,9 +111,19 @@ export function UnitSearchInput({
           }}
         />
       </div>
+      </div>
+      </PopoverAnchor>
       {open && (
+        <PopoverContent
+          align="start"
+          side="bottom"
+          sideOffset={4}
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          className="z-[90] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] !rounded-lg !border-2 !border-black !bg-popover !p-1 shadow-lg"
+        >
         <ul id={listId} role="listbox" aria-label="Sugestões de unidades"
-          className="absolute left-0 right-0 top-full z-[80] mt-1 max-h-64 overflow-y-auto rounded-lg border-2 border-black bg-popover p-1 shadow-lg">
+          className="max-h-64 overflow-y-auto">
           {suggestions.length === 0 ? (
             <li className="px-3 py-3 text-sm text-muted-foreground">Nenhuma unidade encontrada.</li>
           ) : suggestions.map((unit, index) => (
@@ -136,8 +144,9 @@ export function UnitSearchInput({
             </li>
           ))}
         </ul>
+        </PopoverContent>
       )}
-    </div>
+    </Popover>
   );
 }
 
@@ -150,11 +159,12 @@ export function UnitPicker({ id, units, selectedId, onSelect }: {
 }) {
   const [typedValue, setTypedValue] = useState<string | null>(null);
   const selected = units.find((unit) => unit.id === selectedId);
+  const available = useMemo(() => units.filter((unit) => unit.active !== false || unit.id === selectedId), [units, selectedId]);
   return (
     <div className="space-y-1">
       <UnitSearchInput
         id={id}
-        units={units}
+        units={available}
         value={typedValue ?? selected?.name ?? ""}
         selectedUnitId={selectedId}
         selectOnFocus
