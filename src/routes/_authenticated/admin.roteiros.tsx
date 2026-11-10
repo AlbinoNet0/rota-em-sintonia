@@ -18,7 +18,7 @@ type Collaborator = { id: string; name: string; matricula: string; status: strin
 type Vehicle = { id: string; plate: string; model: string; status: string; archived_at: string | null };
 type RouteGroup = { id: string; code: string; name: string; collaborator_id: string | null; vehicle_id: string | null; active: boolean };
 type Stop = { id: string; unitId: string; arrivalTime: string | null; departureTime: string | null };
-type Subroute = { id: string; route_group_id: string; name: string; weekdays: number[]; starts_on: string; ends_on: string | null; active: boolean; collaborator_override_id: string | null };
+type Subroute = { id: string; code: string; route_group_id: string; name: string; weekdays: number[]; starts_on: string; ends_on: string | null; active: boolean; collaborator_override_id: string | null };
 type StopRow = { id: string; subroute_id: string; unit_id: string; position: number; arrival_time: string | null; departure_time: string | null };
 type SubrouteForm = { id: string | null; routeGroupId: string; name: string; weekdays: number[]; startsOn: string; endsOn: string; active: boolean; stops: Stop[] };
 
@@ -149,12 +149,12 @@ function RouteGroupsPage() {
                   const override = subroute.collaborator_override_id ? collaboratorMap.get(subroute.collaborator_override_id) : null;
                   const effective = override ?? defaultPerson;
                   return <section key={subroute.id} className="flex flex-wrap items-start gap-4 p-5">
-                    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{subroute.name}</h3><span className={`rounded-full px-2 py-0.5 text-xs ${subroute.collaborator_override_id ? "bg-accent/30 text-accent-foreground" : "bg-primary/10 text-primary"}`}>{subroute.collaborator_override_id ? "Atribuição individual" : "Herdada da rota"}</span></div>
+                    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-bold text-primary">{subroute.code}</span><h3 className="font-semibold">{subroute.name}</h3><span className={`rounded-full px-2 py-0.5 text-xs ${subroute.collaborator_override_id ? "bg-accent/30 text-accent-foreground" : "bg-primary/10 text-primary"}`}>{subroute.collaborator_override_id ? "Atribuição individual" : "Herdada da rota"}</span></div>
                       <p className="mt-1 text-sm text-muted-foreground">{subroute.weekdays.map((day) => days.find((item) => item.id === day)?.label).filter(Boolean).join(" · ")} · Válida desde {new Date(`${subroute.starts_on}T12:00:00`).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}{subroute.ends_on ? ` até ${new Date(`${subroute.ends_on}T12:00:00`).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : ""}</p>
                       <p className="mt-1 text-sm">Responsável efetivo: {effective ? `${effective.name} · ${effective.matricula}` : "Sem atribuição"}</p>
                       <ol className="mt-3 space-y-1 text-sm text-muted-foreground">{sequence.map((stop, index) => { const unit = unitMap.get(stop.unit_id); return <li key={`${stop.id}-${index}`} className="flex flex-wrap gap-x-2"><span className="font-medium text-foreground">{index + 1}. {unit?.name ?? "Unidade removida"}</span><span>{index === 0 ? `Saída ${timeValue(stop.departure_time) ?? "—"}` : index === sequence.length - 1 ? `Chegada ${timeValue(stop.arrival_time) ?? "—"}` : `Chegada ${timeValue(stop.arrival_time) ?? "—"} · saída ${timeValue(stop.departure_time) ?? "—"}`}</span></li>; })}</ol>
                     </div>
-                    <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => openSubroute(group, subroute)}><Pencil className="h-4 w-4" />Editar sub-rota</Button><Button size="sm" variant="outline" onClick={() => setAssignment({ kind: "subroute", id: subroute.id, title: `${group.code} · ${subroute.name}`, collaboratorId: subroute.collaborator_override_id ?? "" })}><UserRoundCheck className="h-4 w-4" />{subroute.collaborator_override_id ? "Alterar exceção" : "Atribuir só esta"}</Button></div>
+                    <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => openSubroute(group, subroute)}><Pencil className="h-4 w-4" />Editar sub-rota</Button><Button size="sm" variant="outline" onClick={() => setAssignment({ kind: "subroute", id: subroute.id, title: `${subroute.code} · ${subroute.name}`, collaboratorId: subroute.collaborator_override_id ?? "" })}><UserRoundCheck className="h-4 w-4" />{subroute.collaborator_override_id ? "Alterar exceção" : "Atribuir só esta"}</Button></div>
                   </section>;
                 })}
               </div>}
@@ -164,8 +164,8 @@ function RouteGroupsPage() {
       </div>
     )}
 
-    <Dialog open={!!groupForm} onOpenChange={(open) => !open && setGroupForm(null)}><DialogContent><DialogHeader><DialogTitle>{groupForm?.id ? "Editar rota principal" : "Nova rota principal"}</DialogTitle><DialogDescription>Identificador RT e apelido exibidos ao colaborador.</DialogDescription></DialogHeader>
-      {groupForm && <div className="grid gap-4 sm:grid-cols-2"><Field id="group-code" label="Identificador da rota"><input id="group-code" className={inputCls} value={groupForm.code} onChange={(event) => setGroupForm({ ...groupForm, code: event.target.value.toUpperCase() })} placeholder="RT-001" /></Field><Field id="group-name" label="Apelido"><input id="group-name" className={inputCls} value={groupForm.name} onChange={(event) => setGroupForm({ ...groupForm, name: event.target.value })} /></Field></div>}
+    <Dialog open={!!groupForm} onOpenChange={(open) => !open && setGroupForm(null)}><DialogContent><DialogHeader><DialogTitle>{groupForm?.id ? "Editar rota principal" : "Nova rota principal"}</DialogTitle><DialogDescription>Use até quatro dígitos; deixe o código vazio para geração automática.</DialogDescription></DialogHeader>
+      {groupForm && <div className="grid gap-4 sm:grid-cols-2"><Field id="group-code" label="Código da rota (até 4 dígitos)"><input id="group-code" className={inputCls} value={groupForm.code} onChange={(event) => setGroupForm({ ...groupForm, code: event.target.value.toUpperCase() })} placeholder="RT-0001" maxLength={7} /></Field><Field id="group-name" label="Apelido"><input id="group-name" className={inputCls} value={groupForm.name} onChange={(event) => setGroupForm({ ...groupForm, name: event.target.value })} /></Field></div>}
       {error && groupForm && <p role="alert" className="text-sm text-danger">{error}</p>}<DialogFooter><Button variant="outline" onClick={() => setGroupForm(null)}>Cancelar</Button><Button disabled={busy} onClick={saveGroup}>{busy ? "Salvando…" : "Salvar rota"}</Button></DialogFooter>
     </DialogContent></Dialog>
 
