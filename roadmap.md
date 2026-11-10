@@ -1,5 +1,10 @@
 # Development roadmap
 
+## Rotas-mãe e numeração operacional (10/11/2026)
+- [ ] Agrupar cards, histórico e contagens da Visão geral por rota-mãe, incluindo legadas.
+- [ ] Corrigir códigos existentes e identificadores com alocação transacional 0001..9999, sem alterar chaves ou histórico.
+- [ ] Alinhar leituras, formulários, relatórios e contrato móvel; testar e conferir banco e tela autenticada.
+
 ## Integração operacional web ↔ Android (02/11/2026)
 
 - [x] Persistir rotas e versões de pontos pela RPC administrativa atômica e validar atribuições no servidor.

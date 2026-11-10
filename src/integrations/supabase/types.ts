@@ -234,6 +234,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          original_code: string | null
           updated_at: string
           vehicle_id: string | null
           version: number
@@ -246,6 +247,7 @@ export type Database = {
           created_at?: string
           id: string
           name: string
+          original_code?: string | null
           updated_at?: string
           vehicle_id?: string | null
           version?: number
@@ -258,6 +260,7 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          original_code?: string | null
           updated_at?: string
           vehicle_id?: string | null
           version?: number
@@ -419,6 +422,7 @@ export type Database = {
         Row: {
           active: boolean
           archived_at: string | null
+          code: string | null
           collaborator_override_id: string | null
           ends_on: string | null
           id: string
@@ -433,6 +437,7 @@ export type Database = {
         Insert: {
           active?: boolean
           archived_at?: string | null
+          code?: string | null
           collaborator_override_id?: string | null
           ends_on?: string | null
           id?: string
@@ -447,6 +452,7 @@ export type Database = {
         Update: {
           active?: boolean
           archived_at?: string | null
+          code?: string | null
           collaborator_override_id?: string | null
           ends_on?: string | null
           id?: string
@@ -486,6 +492,7 @@ export type Database = {
           finished_at: string | null
           id: string
           name: string
+          original_display_number: number | null
           route_group_id: string | null
           schedule_id: string | null
           scheduled_at: string | null
@@ -503,10 +510,11 @@ export type Database = {
           assignment_source?: string | null
           code: string
           collaborator_id?: string | null
-          display_number?: never
+          display_number: number
           finished_at?: string | null
           id: string
           name: string
+          original_display_number?: number | null
           route_group_id?: string | null
           schedule_id?: string | null
           scheduled_at?: string | null
@@ -524,10 +532,11 @@ export type Database = {
           assignment_source?: string | null
           code?: string
           collaborator_id?: string | null
-          display_number?: never
+          display_number?: number
           finished_at?: string | null
           id?: string
           name?: string
+          original_display_number?: number | null
           route_group_id?: string | null
           schedule_id?: string | null
           scheduled_at?: string | null
