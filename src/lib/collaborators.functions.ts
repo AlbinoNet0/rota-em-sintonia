@@ -12,6 +12,30 @@ import {
   mobilePasswordInputSchema,
 } from "./mobile-access-rules";
 
+/**
+ * Dados compactos das atribuições permanentes. Não consulta as execuções
+ * materializadas de cada dia, pois elas não são uma atribuição diferente.
+ */
+export const loadCollaboratorAssignments = createServerFn({ method: "GET" })
+  .middleware([requireAdministrator])
+  .handler(async ({ context }) => {
+    setResponseHeader("Cache-Control", "no-store");
+    const [groups, subroutes] = await Promise.all([
+      context.supabase
+        .from("route_groups")
+        .select("id,name,collaborator_id,active,archived_at")
+        .is("archived_at", null),
+      context.supabase
+        .from("route_subroutes")
+        .select("id,route_group_id,name,collaborator_override_id,active,archived_at")
+        .is("archived_at", null),
+    ]);
+    if (groups.error || subroutes.error) {
+      throw new Error("INTERNAL: Não foi possível consultar as atribuições das sub-rotas.");
+    }
+    return { routeGroups: groups.data ?? [], subroutes: subroutes.data ?? [] };
+  });
+
 type AdminContext = { supabase: SupabaseClient<Database>; userId?: string };
 type MobileCollaborator = { id: string; matricula: string; status: string };
 type MobileProvisionResult =
