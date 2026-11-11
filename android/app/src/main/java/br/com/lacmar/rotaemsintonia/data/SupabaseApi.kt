@@ -72,7 +72,7 @@ class SupabaseApi {
      * Confirma a senha diretamente no Supabase Auth. Não armazena nem registra
      * a senha e não substitui a sessão atual do colaborador.
      */
-    fun verifyCurrentPassword(session: AuthSession, password: String) {
+    fun verifyCurrentPassword(session: AuthSession, password: String): String {
         if (password.isBlank()) throw BackendException("CANCEL_PASSWORD_REQUIRED", 400, "Informe sua senha.")
         val response = requestJson(
             "auth/v1/token?grant_type=password", "POST",
@@ -82,12 +82,21 @@ class SupabaseApi {
         if (confirmedUserId != session.userId) {
             throw BackendException("CANCEL_PASSWORD_INVALID", 401, "A senha não corresponde à conta autenticada.")
         }
+        val token = response.optString("access_token")
+        val claims = runCatching {
+            val payload = token.split(".").getOrNull(1) ?: error("missing jwt")
+            JSONObject(String(android.util.Base64.decode(payload, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING), Charsets.UTF_8))
+        }.getOrElse {
+            throw BackendException("CANCEL_REAUTH_INVALID", 401, "Não foi possível confirmar uma nova sessão. Tente novamente.")
+        }
+        return claims.optString("session_id").takeIf(String::isNotBlank)
+            ?: throw BackendException("CANCEL_REAUTH_INVALID", 401, "A sessão confirmada não possui identificador válido.")
     }
 
-    fun cancelTodaySubroute(session: AuthSession, routeId: String, reason: String): String {
+    fun cancelTodaySubroute(session: AuthSession, routeId: String, reason: String, passwordSessionId: String): String {
         val response = requestJson(
             "rest/v1/rpc/mobile_cancel_today_subroute", "POST",
-            JSONObject().put("_route_id", routeId).put("_reason", reason),
+            JSONObject().put("_route_id", routeId).put("_reason", reason).put("_password_session", passwordSessionId),
             session.accessToken,
         )
         return response.optString("status")
