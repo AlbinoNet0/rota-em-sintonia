@@ -1,0 +1,57 @@
+name: Pesquisa temporaria de coordenadas de unidades
+on:
+  push:
+    paths:
+      - .github/workflows/temporary-geocoding.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar fontes de geocodificacao
+        run: |
+          python3 - <<'PY'
+          import json,re,urllib.request,urllib.parse,time,collections
+          targets=[
+            ('COHATRAC','Lacmar Laboratório Cohatrac Rua Dezenove 01 Cohatrac II São Luís MA','ChIJO5BQel-R9gcRPBYmE93wP2g'),
+            ('MEDICAL MAIOBAO','Lacmar Laboratório Medical Maiobão Av. 13, 4 Quadra 150 Paço do Lumiar MA','ChIJPdxHvSKX9gcRgpHnYZwRaDA'),
+            ('OFTALMOCENTER','Oftalmocentro Unidade Cohab Avenida Melo Povoa 70 São Luís MA','ChIJX67JxrOR9gcRNzMmqst3axk'),
+            ('MAGALHAES DE ALMEIDA','Lacmar Laboratório Avenida Magalhães de Almeida 195 Centro São Luís MA','ChIJFZFhuSOP9gcRSt7QHLcusCw'),
+          ]
+          def get(url,post=None):
+            req=urllib.request.Request(url, headers={'User-Agent':'RotaEmSintonia-geocode-validation/1.0 (one-time business location lookup)','Accept-Language':'pt-BR,pt;q=0.8'},data=post)
+            try:
+              with urllib.request.urlopen(req,timeout=22) as r:
+                return r.read().decode('utf-8','replace')
+            except Exception as e:
+              print('Request error',url[:80],str(e)[:150],flush=True)
+              return ''
+          for name,q,pid in targets:
+            print('\n###',name,flush=True)
+            url='https://nominatim.openstreetmap.org/search?'+urllib.parse.urlencode({'q':q,'format':'jsonv2','addressdetails':1,'limit':5})
+            raw=get(url)
+            if raw:
+              try:print('NOMINATIM',json.dumps(json.loads(raw),ensure_ascii=False)[:3500],flush=True)
+              except Exception as e:print('NOMINATIM error',str(e),raw[:100],flush=True)
+            time.sleep(1.2)
+            url='https://www.google.com/maps/search/?'+urllib.parse.urlencode({'api':'1','query':q,'query_place_id':pid,'hl':'pt-BR'})
+            raw=get(url)
+            coords=re.findall(r'!3d(-?2\.\d{4,})!4d(-?44\.\d{4,})',raw)
+            coords2=re.findall(r'@(-?2\.\d{4,}),(-?44\.\d{4,})',raw)
+            coords3=re.findall(r'\[(-?2\.\d{5,}),(-?44\.\d{5,})\]',raw)
+            coords4=re.findall(r'\[(-?44\.\d{5,}),(-?2\.\d{5,})\]',raw)
+            print('GOOGLE MAPS html',len(raw),'!3d!4d',collections.Counter(coords).most_common(12),'@',collections.Counter(coords2).most_common(6),'[lat,lng]',collections.Counter(coords3).most_common(6),'[lng,lat]',collections.Counter(coords4).most_common(6),flush=True)
+            for match in list(re.finditer('Oftalmocentro|Lacmar|Cohatrac|Maiobão|Magalhães',raw,re.I))[:2]:
+              print('Google name near',raw[max(0,match.start()-80):match.start()+120].replace('\\n',' ')[:300],flush=True)
+          query='[out:json][timeout:30];(nwr["name"~"Oftalmocentro|Lacmar|Medical Maiobão|Magalhães de Almeida",i](around:30000,-2.540,-44.250););out center;'
+          for domain in ['https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter']:
+            raw=get(domain,urllib.parse.urlencode({'data':query}).encode())
+            if raw:
+              try:
+                parsed=json.loads(raw); data=parsed.get('elements',[])
+                print('OVERPASS',len(data),json.dumps(data,ensure_ascii=False)[:12000],flush=True)
+                break
+              except: print('OVERPASS non-json',raw[:150],flush=True)
+          PY
