@@ -15,6 +15,7 @@ import {
   isHistoricalEvent,
   isHistoricalRoute,
   operationalDate,
+  previousOperationalDay,
   routeOperationalDay,
 } from "@/features/dashboard/operational-day";
 import { useOperationalToday } from "@/features/dashboard/use-operational-today";
@@ -50,6 +51,7 @@ function exportCsv(filename: string, rows: string[][]) {
 function Reports() {
   const { data: state, loading, error, refresh } = useOperations();
   const today = useOperationalToday();
+  const latestHistoricalDay = previousOperationalDay(today);
   const [from, setFrom] = useState("");
   const [until, setUntil] = useState("");
   const [routeId, setRouteId] = useState("");
@@ -156,11 +158,11 @@ function Reports() {
 
       <div className="print-hidden mb-6 grid items-end gap-4 border-y py-5 sm:grid-cols-2 xl:grid-cols-5">
         <Field label="Início do período" id="report-from">
-          <input type="date" id="report-from" className={inputCls} max={today} value={from}
+          <input type="date" id="report-from" className={inputCls} max={latestHistoricalDay} value={from}
             onChange={(e) => { setFrom(e.target.value); resetPage(); }} />
         </Field>
         <Field label="Fim do período" id="report-until">
-          <input type="date" id="report-until" className={inputCls} max={today} value={until}
+          <input type="date" id="report-until" className={inputCls} max={latestHistoricalDay} value={until}
             onChange={(e) => { setUntil(e.target.value); resetPage(); }} />
         </Field>
         <Field label="Rota" id="report-route">
