@@ -39,6 +39,14 @@ function asPoints(value: unknown): Point[] {
 
 export function mapOperations(rows: Rows): OperationsData {
   const subrouteCodes = new Map((rows.subroutes ?? []).map((s) => [s.id, s.code]));
+  const scheduleByRoute = new Map(rows.schedules.map((schedule) => [schedule.route_id, schedule]));
+  const pointsByVersion = new Map<string, Rows["points"]>();
+  for (const point of rows.points) {
+    const key = `${point.route_id}:${point.route_version}`;
+    const group = pointsByVersion.get(key) ?? [];
+    group.push(point);
+    pointsByVersion.set(key, group);
+  }
   const routes: Route[] = rows.routes.map((r) => ({
     id: r.id,
     displayNumber: r.display_number,
@@ -60,9 +68,8 @@ export function mapOperations(rows: Rows): OperationsData {
     scheduledFor: r.scheduled_for ?? undefined,
     scheduledAt: r.scheduled_at ?? undefined,
     archivedAt: r.archived_at ?? undefined,
-    recurrence: (() => { const schedule = rows.schedules.find((item) => item.route_id === r.id); return schedule ? { id: schedule.id, routeId: schedule.route_id, weekdays: schedule.weekdays, startsOn: schedule.starts_on, endsOn: schedule.ends_on ?? undefined, scheduledTime: schedule.scheduled_time.slice(0, 5), timeZone: schedule.time_zone, active: schedule.active } : undefined; })(),
-    points: rows.points
-      .filter((p) => p.route_id === r.id && p.route_version === r.version)
+    recurrence: (() => { const schedule = scheduleByRoute.get(r.id); return schedule ? { id: schedule.id, routeId: schedule.route_id, weekdays: schedule.weekdays, startsOn: schedule.starts_on, endsOn: schedule.ends_on ?? undefined, scheduledTime: schedule.scheduled_time.slice(0, 5), timeZone: schedule.time_zone, active: schedule.active } : undefined; })(),
+    points: (pointsByVersion.get(`${r.id}:${r.version}`) ?? [])
       .sort((a, b) => a.position - b.position)
       .map((p) => ({ id: p.id, name: p.name, address: p.address, lat: p.lat ?? undefined, lng: p.lng ?? undefined })),
   }));
