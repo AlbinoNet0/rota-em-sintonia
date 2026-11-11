@@ -54,3 +54,19 @@ export function isDateInPeriod(day: string | null, from: string, until: string):
 export function formatOperationalDay(day: string | null): string {
   return day ? day.split("-").reverse().join("/") : "Data não registrada";
 }
+
+/** Data e horário mostrados no mesmo fuso da operação, inclusive em CSVs. */
+export function formatOperationalDateTime(value: string | null | undefined): string {
+  if (!value) return "—";
+  const instant = new Date(value);
+  if (!Number.isFinite(instant.getTime())) return "—";
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: OPERATIONAL_TIME_ZONE,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(instant);
+}
