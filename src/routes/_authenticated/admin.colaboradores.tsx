@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Plus,
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import {
   listCollaborators,
+  loadCollaboratorAssignments,
   saveCollaborator,
   removeCollaborator,
 } from "@/lib/collaborators.functions";
@@ -20,6 +21,7 @@ import { toast } from "sonner";
 import { formatPhone, isValidPhone } from "@/lib/registration-rules";
 import type { Collaborator, CollabStatus } from "@/lib/store";
 import { useOperations } from "@/lib/use-operations";
+import { assignedRouteNames } from "@/features/collaborators/assigned-routes";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
 import { Pill, EmptyState } from "@/components/status";
 import { Button } from "@/components/ui/button";
@@ -46,12 +48,14 @@ export const Route = createFileRoute("/_authenticated/admin/colaboradores")({
       { property: "og:description", content: "Cadastro e situação dos colaboradores." },
     ],
   }),
+  loader: () => loadCollaboratorAssignments(),
   component: Page,
 });
 
 type Form = { id?: string; name: string; matricula: string; phone: string; status: CollabStatus };
 
 function Page() {
+  const definitions = Route.useLoaderData();
   const { data: operations, loading: operationsLoading } = useOperations();
   const [collaborators, setCollaborators] = useState<Collaborator[]>(operations.collaborators);
   const [mobileAccessByCollaborator, setMobileAccessByCollaborator] = useState<Record<string, boolean>>({});
@@ -133,8 +137,15 @@ function Page() {
       (filter === "todos" || c.status === filter) &&
       (c.name + c.matricula).toLowerCase().includes(q.toLowerCase()),
   );
-  const routesOf = (id: string) =>
-    operations.routes.filter((r) => r.collaboratorId === id && r.status !== "finalizada" && r.status !== "incompleta");
+  const routeNamesByCollaborator = useMemo(
+    () => new Map(
+      collaborators.map((collaborator) => [
+        collaborator.id,
+        assignedRouteNames(collaborator.id, definitions, operations.routes),
+      ]),
+    ),
+    [collaborators, definitions, operations.routes],
+  );
 
   const save = async () => {
     if (!form) return;
@@ -286,9 +297,17 @@ function Page() {
                       )}
                     </td>
                     <td className="pr-3">
-                      {routesOf(c.id)
-                        .map((r) => r.code)
-                        .join(", ") || <span className="text-muted-foreground">Nenhuma</span>}
+                      {(routeNamesByCollaborator.get(c.id) ?? []).length ? (
+                        <ul className="min-w-48 space-y-1 py-1">
+                          {(routeNamesByCollaborator.get(c.id) ?? []).map((name, index) => (
+                            <li key={`${index}-${name}`} className="break-words text-xs leading-relaxed">
+                              {name}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <span className="text-muted-foreground">Nenhuma</span>
+                      )}
                     </td>
                     <td className="py-3 text-right">
                       <div className="flex justify-end gap-1">
