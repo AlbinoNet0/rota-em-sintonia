@@ -51,6 +51,13 @@ export function isDateInPeriod(day: string | null, from: string, until: string):
   return day != null && (!from || day >= from) && (!until || day <= until);
 }
 
+/** Último dia encerrado, usado como limite máximo dos filtros de histórico. */
+export function previousOperationalDay(today: string): string {
+  const date = new Date(`${today}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
 export function formatOperationalDay(day: string | null): string {
   return day ? day.split("-").reverse().join("/") : "Data não registrada";
 }
