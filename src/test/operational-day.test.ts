@@ -9,6 +9,7 @@ import {
   isRouteFromDay,
   operationalDate,
   operationalToday,
+  previousOperationalDay,
   routeOperationalDay,
 } from "@/features/dashboard/operational-day";
 
@@ -36,6 +37,8 @@ describe("virada do dia da Visão geral para Relatórios", () => {
     expect(operationalDate("2026-11-10T03:00:00Z")).toBe(tuesday);
     expect(operationalToday(new Date("2026-11-10T01:00:00Z"))).toBe(monday);
     expect(formatOperationalDay(monday)).toBe("09/11/2026");
+    expect(previousOperationalDay(tuesday)).toBe(monday);
+    expect(previousOperationalDay("2027-01-01")).toBe("2026-12-31");
   });
 
   it("na segunda mostra ocorrência e execução; na terça transfere-as para Relatórios", () => {
