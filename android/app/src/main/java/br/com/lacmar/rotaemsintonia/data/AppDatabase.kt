@@ -139,7 +139,7 @@ interface RouteDao {
     suspend fun get(userId: String, routeId: String): RouteEntity?
     @Query("DELETE FROM routes WHERE userId = :userId")
     suspend fun clear(userId: String)
-    @Query("DELETE FROM routes WHERE userId = :userId AND status != 'finalizada'")
+    @Query("DELETE FROM routes WHERE userId = :userId AND status NOT IN ('finalizada', 'incompleta')")
     suspend fun clearActive(userId: String)
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveAll(items: List<RouteEntity>)
