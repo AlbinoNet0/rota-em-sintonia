@@ -52,6 +52,29 @@ export const changeInputSchema = z.object({
   expiresInSeconds: z.number().int().min(0).max(86400),
 });
 
+/**
+ * PostgREST aplica limite padrão de 1000 linhas. É necessário percorrer
+ * as páginas para manter as ocorrências antigas acessíveis nos Relatórios
+ * e não perder os eventos mais recentes da Visão geral.
+ */
+async function allPages<T>(
+  first: { data: T[] | null; error: { message: string } | null },
+  loadPage: (from: number, to: number) => Promise<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  if (first.error) throw new Error("INTERNAL: Não foi possível consultar os dados operacionais.");
+  const size = 1000;
+  const collected = [...(first.data ?? [])];
+  if (collected.length < size) return collected;
+  for (let offset = size; ; offset += size) {
+    const next = await loadPage(offset, offset + size - 1);
+    if (next.error) throw new Error("INTERNAL: Não foi possível consultar todas as páginas de dados operacionais.");
+    const rows = next.data ?? [];
+    collected.push(...rows);
+    if (rows.length < size) break;
+  }
+  return collected;
+}
+
 export const loadOperations = createServerFn({ method: "GET" })
   .middleware([requireAdministrator])
   .handler(async ({ context }) => {
@@ -62,28 +85,43 @@ export const loadOperations = createServerFn({ method: "GET" })
     const [c, v, r, p, e, ch, schedules, subrouteDefs] = await Promise.all([
       s.from("collaborators").select("id,name,matricula,phone,status").order("name"),
       s.from("vehicles").select("id,plate,model,capacity,status,archived_at").order("plate"),
-      s.from("routes").select("id,display_number,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at,route_group_id,subroute_id,schedule_id").order("display_number"),
-      s.from("route_points").select("id,route_id,route_version,position,name,address,lat,lng"),
+      s.from("routes").select("id,display_number,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at,route_group_id,subroute_id,schedule_id").order("display_number").order("id"),
+      s.from("route_points").select("id,route_id,route_version,position,name,address,lat,lng").order("route_id").order("route_version").order("position").order("id"),
       s
         .from("route_events")
         .select(
           "id,route_id,collaborator_id,event_type,point_id,note,category,lat,lng,accuracy,occurred_at,received_at",
         )
         .neq("event_type", "localizacao")
-        .order("occurred_at"),
+        .order("occurred_at").order("id"),
       s.from("route_changes").select("id,route_id,description,new_points,status,expires_at,created_at,responded_at").order("created_at"),
       s.from("route_schedules").select("id,route_id,weekdays,starts_on,ends_on,scheduled_time,time_zone,active"),
       s.from("route_subroutes").select("id,code"),
     ]);
     const err = c.error || v.error || r.error || p.error || e.error || ch.error || schedules.error || subrouteDefs.error;
     if (err) throw new Error("INTERNAL: Não foi possível consultar a base operacional.");
+    const [routeRows, pointRows, eventRows] = await Promise.all([
+      allPages(r, async (from, to) =>
+        await s.from("routes")
+          .select("id,display_number,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at,route_group_id,subroute_id,schedule_id")
+          .order("display_number").order("id").range(from, to)),
+      allPages(p, async (from, to) =>
+        await s.from("route_points")
+          .select("id,route_id,route_version,position,name,address,lat,lng")
+          .order("route_id").order("route_version").order("position").order("id").range(from, to)),
+      allPages(e, async (from, to) =>
+        await s.from("route_events")
+          .select("id,route_id,collaborator_id,event_type,point_id,note,category,lat,lng,accuracy,occurred_at,received_at")
+          .neq("event_type", "localizacao")
+          .order("occurred_at").order("id").range(from, to)),
+    ]);
     return mapOperations({
       collaborators: c.data ?? [],
       vehicles: v.data ?? [],
-      routes: r.data ?? [],
-      points: p.data ?? [],
+      routes: routeRows,
+      points: pointRows,
       schedules: schedules.data ?? [],
-      events: e.data ?? [],
+      events: eventRows,
       changes: ch.data ?? [],
       subroutes: subrouteDefs.data ?? [],
     });
