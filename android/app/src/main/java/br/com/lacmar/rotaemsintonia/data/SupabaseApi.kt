@@ -68,6 +68,31 @@ class SupabaseApi {
             prompt.session,
         )
 
+    /**
+     * Confirma a senha diretamente no Supabase Auth. Não armazena nem registra
+     * a senha e não substitui a sessão atual do colaborador.
+     */
+    fun verifyCurrentPassword(session: AuthSession, password: String) {
+        if (password.isBlank()) throw BackendException("CANCEL_PASSWORD_REQUIRED", 400, "Informe sua senha.")
+        val response = requestJson(
+            "auth/v1/token?grant_type=password", "POST",
+            JSONObject().put("email", session.email).put("password", password),
+        )
+        val confirmedUserId = response.optJSONObject("user")?.optString("id")
+        if (confirmedUserId != session.userId) {
+            throw BackendException("CANCEL_PASSWORD_INVALID", 401, "A senha não corresponde à conta autenticada.")
+        }
+    }
+
+    fun cancelTodaySubroute(session: AuthSession, routeId: String, reason: String): String {
+        val response = requestJson(
+            "rest/v1/rpc/mobile_cancel_today_subroute", "POST",
+            JSONObject().put("_route_id", routeId).put("_reason", reason),
+            session.accessToken,
+        )
+        return response.optString("status")
+    }
+
     fun refresh(session: AuthSession): AuthSession =
         parseSession(
             requestJson("auth/v1/token?grant_type=refresh_token", "POST", JSONObject().put("refresh_token", session.refreshToken)),
