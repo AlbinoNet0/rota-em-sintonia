@@ -26,9 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import br.com.lacmar.rotaemsintonia.RotaApplication
 import br.com.lacmar.rotaemsintonia.data.BackendException
 import br.com.lacmar.rotaemsintonia.data.ChangeEntity
@@ -75,14 +78,8 @@ private data class PendingVisitAction(val routeId: String, val type: String, val
 private val routeDateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.of("America/Sao_Paulo"))
 private val routeTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("America/Sao_Paulo"))
 private val routeZone = ZoneId.of("America/Sao_Paulo")
-private data class RouteWeekday(val day: Int, val label: String)
-private val routeWeekdays = listOf(
-    RouteWeekday(1, "Segunda-feira"), RouteWeekday(2, "Terça-feira"), RouteWeekday(3, "Quarta-feira"),
-    RouteWeekday(4, "Quinta-feira"), RouteWeekday(5, "Sexta-feira"), RouteWeekday(6, "Sábado"),
-)
 private fun formatRouteDate(value: String): String = runCatching { routeDateFormatter.format(Instant.parse(value)) }.getOrDefault(value)
 private fun scheduledLocalDate(value: String?): LocalDate? = value?.let { runCatching { Instant.parse(it).atZone(routeZone).toLocalDate() }.getOrNull() }
-private fun routeWeekday(route: RouteEntity): Int? = route.weekday ?: scheduledLocalDate(route.scheduledAt)?.dayOfWeek?.value
 private fun formatRouteTime(value: String): String = runCatching { routeTimeFormatter.format(Instant.parse(value)) }.getOrDefault(value)
 
 @Composable
@@ -136,6 +133,9 @@ fun RotaApp() {
         .observePendingCount(userId)
         .collectAsState(initial = 0)
     var pendingVisit by remember { mutableStateOf<PendingVisitAction?>(null) }
+    var cancellationTarget by remember { mutableStateOf<RouteEntity?>(null) }
+    var cancellationPassword by remember { mutableStateOf("") }
+    var cancellationReason by remember { mutableStateOf("") }
 
     fun recordAction(routeId: String, type: String, pointId: String?, note: String?, category: String?) {
         busy = true
@@ -261,6 +261,64 @@ fun RotaApp() {
     }
 
     MaterialTheme {
+        cancellationTarget?.let { target ->
+            AlertDialog(
+                onDismissRequest = { if (!busy) { cancellationTarget = null; cancellationPassword = ""; cancellationReason = "" } },
+                title = { Text("Cancelar execução de hoje?") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Somente a execução de hoje de ${target.subrouteName ?: target.name} será encerrada. As próximas datas permanecem programadas. Uma ocorrência será enviada ao painel administrativo.")
+                        if (!online) Text("Conecte-se à internet para validar sua senha e confirmar o cancelamento.", color = MaterialTheme.colorScheme.error)
+                        OutlinedTextField(
+                            value = cancellationReason,
+                            onValueChange = { cancellationReason = it.take(300) },
+                            label = { Text("Motivo do cancelamento") },
+                            placeholder = { Text("Ex.: atraso operacional, imprevisto") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            enabled = !busy,
+                        )
+                        OutlinedTextField(
+                            value = cancellationPassword,
+                            onValueChange = { cancellationPassword = it },
+                            label = { Text("Confirme sua senha de acesso") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !busy,
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = online && !busy && cancellationPassword.isNotBlank() && cancellationReason.trim().length >= 5,
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    graph.repository.cancelTodaySubroute(target.id, cancellationPassword, cancellationReason.trim())
+                                    cancellationTarget = null
+                                    cancellationPassword = ""
+                                    cancellationReason = ""
+                                    postNotice("Execução de hoje cancelada. Ocorrência registrada no painel administrativo. As próximas execuções permanecem ativas.")
+                                } catch (error: Exception) {
+                                    postError(error, "Não foi possível cancelar. A sub-rota continua atribuída.")
+                                } finally {
+                                    cancellationPassword = ""
+                                    busy = false
+                                }
+                            }
+                        },
+                    ) { Text(if (busy) "Confirmando…" else "Confirmar cancelamento") }
+                },
+                dismissButton = {
+                    TextButton(enabled = !busy, onClick = {
+                        cancellationTarget = null
+                        cancellationPassword = ""
+                        cancellationReason = ""
+                    }) { Text("Voltar") }
+                },
+            )
+        }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when {
                 session == null -> LoginScreen(
@@ -332,6 +390,11 @@ fun RotaApp() {
                         }
                     },
                     onOpen = { selectedRouteId = it.id },
+                    onCancel = { route ->
+                        cancellationTarget = route
+                        cancellationPassword = ""
+                        cancellationReason = ""
+                    },
                     onToggleHistory = { showHistory = it },
                     onSignOut = {
                         scope.launch {
@@ -569,11 +632,20 @@ private fun RouteListScreen(
     supportCode: String?,
     onSync: () -> Unit,
     onOpen: (RouteEntity) -> Unit,
+    onCancel: (RouteEntity) -> Unit,
     onToggleHistory: (Boolean) -> Unit,
     onSignOut: () -> Unit,
 ) {
-    val activeRoutes = routes.filter { it.status != "finalizada" }
-    val finishedRoutes = routes.filter { it.status == "finalizada" }
+    val today = LocalDate.now(routeZone)
+    val activeRoutes = routes.filter { route ->
+        route.status in setOf("atribuida", "em_andamento") &&
+            (scheduledLocalDate(route.scheduledAt) == today || route.status == "em_andamento")
+    }
+    val subroutesToday = activeRoutes.filter { it.subrouteId != null || it.parentCode != null }
+        .sortedWith(compareBy<RouteEntity>({ if (it.status == "em_andamento") 0 else 1 }, { it.scheduledAt.orEmpty() }, { it.id }))
+    val firstAvailableSubroute = subroutesToday.firstOrNull()
+    val otherRoutesToday = activeRoutes.filter { it.subrouteId == null && it.parentCode == null }
+    val finishedRoutes = routes.filter { it.status == "finalizada" || it.status == "incompleta" }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Olá${collaboratorName?.let { ", $it" }.orEmpty()}", style = MaterialTheme.typography.headlineSmall)
         Text(if (online) "Conectado · dados sincronizam pela internet" else "Offline · última cópia local")
@@ -602,68 +674,61 @@ private fun RouteListScreen(
         } else {
             if (showHistory) {
                 Column(Modifier.weight(1f).fillMaxWidth()) {
-                    Text("Rotas finalizadas: ${finishedRoutes.size}", style = MaterialTheme.typography.bodyMedium)
+                    Text("Execuções concluídas e canceladas: ${finishedRoutes.size}", style = MaterialTheme.typography.bodyMedium)
                     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(finishedRoutes, key = { it.id }) { route ->
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(16.dp)) {
                                     Text(route.code, style = MaterialTheme.typography.titleMedium)
                                     Text(route.name)
+                                    Text(if (route.status == "incompleta") "Cancelada / não realizada" else "Finalizada", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
                     }
                 }
             } else {
-                val today = LocalDate.now(routeZone)
-                val todayWeekday = today.dayOfWeek.value
-                val subrouteRoutes = activeRoutes.filter { it.parentCode != null || it.subrouteId != null }
-                val legacyRoutes = activeRoutes.filter { it.parentCode == null && it.subrouteId == null }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (subrouteRoutes.isNotEmpty()) {
-                        item { Text("Sub-rotas por dia", style = MaterialTheme.typography.titleSmall) }
-                        items(routeWeekdays, key = { it.day }) { weekday ->
-                            val dayRoutes = subrouteRoutes
-                                .filter { route ->
-                                    if (route.status == "em_andamento") weekday.day == todayWeekday
-                                    else routeWeekday(route) == weekday.day
-                                }
-                                .sortedWith(compareBy<RouteEntity>({ if (it.status == "em_andamento") 0 else 1 }, { it.scheduledAt.orEmpty() }))
-                                .distinctBy { it.subrouteId ?: it.id }
+                    if (subroutesToday.isNotEmpty()) {
+                        item {
+                            Text("Sub-rotas de hoje · ${today.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}", style = MaterialTheme.typography.titleSmall)
+                            Text("Em ordem de saída. Conclua ou cancele a anterior para liberar a próxima.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        items(subroutesToday, key = { it.id }) { route ->
+                            val isAvailable = route.id == firstAvailableSubroute?.id
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(weekday.label, style = MaterialTheme.typography.titleMedium)
-                                    if (dayRoutes.isEmpty()) {
-                                        Text("Nenhuma sub-rota atribuída para este dia.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    } else {
-                                        dayRoutes.forEach { route ->
-                                            val isTodayOccurrence = route.status == "em_andamento" ||
-                                                (weekday.day == todayWeekday && scheduledLocalDate(route.scheduledAt) == today)
-                                            Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
-                                                Text("${route.parentCode ?: route.code} · ${route.subrouteName ?: route.name}", style = MaterialTheme.typography.titleSmall)
-                                                route.scheduledAt?.let { Text("Saída prevista ${formatRouteTime(it)}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                                                if (route.parentName != null) Text("${route.parentName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                Button(onClick = { onOpen(route) }, enabled = isTodayOccurrence && !busy, modifier = Modifier.padding(top = 6.dp)) {
-                                                    Text(if (route.status == "em_andamento") "Continuar sub-rota" else if (isTodayOccurrence) "Abrir sub-rota" else "Disponível somente no dia programado")
-                                                }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("${route.parentCode ?: route.code} · ${route.subrouteName ?: route.name}", style = MaterialTheme.typography.titleSmall)
+                                            route.scheduledAt?.let { Text("Saída prevista ${formatRouteTime(it)}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                            route.parentName?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                            Text(if (isAvailable) "Liberada" else "Aguardando conclusão da anterior", color = if (isAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        if (route.status == "atribuida" && scheduledLocalDate(route.scheduledAt) == today) {
+                                            IconButton(
+                                                onClick = { onCancel(route) },
+                                                enabled = !busy && online,
+                                            ) {
+                                                Icon(Icons.Filled.Close, contentDescription = "Cancelar sub-rota de hoje", tint = Color(0xFFCE2525))
                                             }
                                         }
+                                    }
+                                    Button(onClick = { onOpen(route) }, enabled = isAvailable && !busy) {
+                                        Text(if (route.status == "em_andamento") "Continuar sub-rota" else "Abrir sub-rota")
                                     }
                                 }
                             }
                         }
                     }
-                    if (legacyRoutes.isNotEmpty()) {
-                        item { Text("Outras rotas atribuídas", style = MaterialTheme.typography.titleSmall) }
-                        items(legacyRoutes, key = { it.id }) { route ->
+                    if (otherRoutesToday.isNotEmpty()) {
+                        item { Text("Outras rotas atribuídas para hoje", style = MaterialTheme.typography.titleSmall) }
+                        items(otherRoutesToday, key = { it.id }) { route ->
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(16.dp)) {
                                     Text(route.code, style = MaterialTheme.typography.titleMedium)
                                     Text(route.name)
                                     route.scheduledAt?.let { Text("Programada para ${formatRouteDate(it)}") }
-                                    Text("Status: ${route.status} · versão ${route.version}")
-                                    route.vehiclePlate?.let { Text("Veículo: $it") }
-                                    Spacer(Modifier.height(8.dp))
                                     Button(onClick = { onOpen(route) }, enabled = !busy) { Text("Abrir rota") }
                                 }
                             }
