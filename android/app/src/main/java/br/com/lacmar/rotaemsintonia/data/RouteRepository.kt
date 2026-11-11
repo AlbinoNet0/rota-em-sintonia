@@ -74,7 +74,7 @@ class RouteRepository(
         if (reason.trim().length !in 5..300) {
             throw BackendException("CANCEL_REASON_REQUIRED", 400, "Informe um motivo com 5 a 300 caracteres.")
         }
-        try {
+        val proof = try {
             api.verifyCurrentPassword(session, password)
         } catch (error: BackendException) {
             if (error.statusCode == 400 || error.statusCode == 401) {
@@ -82,7 +82,7 @@ class RouteRepository(
             }
             throw error
         }
-        val status = api.cancelTodaySubroute(session, routeId, reason.trim())
+        val status = api.cancelTodaySubroute(session, routeId, reason.trim(), proof)
         if (status != "cancelada") {
             throw BackendException("CANCEL_SERVER_UNCONFIRMED", 502, "O servidor não confirmou o cancelamento; sincronize e confira o estado.")
         }
