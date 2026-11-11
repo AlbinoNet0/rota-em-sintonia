@@ -69,7 +69,7 @@ export const loadSubrouteAdminData = createServerFn({ method: "GET" })
       context.supabase.from("units").select("id,name,address,lat,lng,active,updated_at").order("name"),
       context.supabase.from("route_groups").select("id,code,name,collaborator_id,vehicle_id,active,archived_at,version").is("archived_at", null).order("code"),
       context.supabase.from("route_subroutes").select("id,code,route_group_id,name,weekdays,starts_on,ends_on,active,collaborator_override_id,archived_at,version").is("archived_at", null).order("name"),
-      context.supabase.from("route_subroute_stops").select("id,subroute_id,unit_id,position,arrival_time,departure_time").order("position"),
+      context.supabase.from("route_subroute_stops").select("*").order("position"),
       context.supabase.from("collaborators").select("id,name,matricula,status").order("name"),
       context.supabase.from("vehicles").select("id,plate,model,status,archived_at").order("plate"),
     ]);
