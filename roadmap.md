@@ -1,5 +1,10 @@
 # Development roadmap
 
+## Acessos e auditoria (11/11/2026)
+- [ ] Separar convite, usuários unificados e logs em abas; preservar ações e credenciais efêmeras.
+- [ ] Aplicar auditoria incremental com ator/alvo/resultado, consultas paginadas e proteção administrativa.
+- [ ] Verificar testes, telas autenticadas e registros; documentar cobertura real de autenticação.
+
 ## Rotas-mãe e numeração operacional (10/11/2026)
 - [ ] Agrupar cards, histórico e contagens da Visão geral por rota-mãe, incluindo legadas.
 - [ ] Corrigir códigos existentes e identificadores com alocação transacional 0001..9999, sem alterar chaves ou histórico.

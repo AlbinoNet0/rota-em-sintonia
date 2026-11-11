@@ -1,3 +1,4 @@
+import { auditAccess } from "./access-audit.server";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -11,7 +12,7 @@ import {
   mobilePasswordInputSchema,
 } from "./mobile-access-rules";
 
-type AdminContext = { supabase: SupabaseClient<Database> };
+type AdminContext = { supabase: SupabaseClient<Database>; userId?: string };
 type MobileCollaborator = { id: string; matricula: string; status: string };
 type MobileProvisionResult =
   | { ok: true; matricula: string; message: string; temporaryPassword?: string }
@@ -22,7 +23,9 @@ function createTemporaryMobilePassword(): string {
   return `Rt!${crypto.randomUUID().replace(/-/g, "")}a9`;
 }
 
-function describeAuthCreationFailure(error: { code?: string | undefined; status?: number | undefined } | null) {
+function describeAuthCreationFailure(
+  error: { code?: string | undefined; status?: number | undefined } | null,
+) {
   const code =
     typeof error?.code === "string" && /^[a-z][a-z0-9_]{0,79}$/i.test(error.code)
       ? error.code
@@ -101,7 +104,9 @@ async function provisionCollaboratorAccess(
     .maybeSingle();
   if (linkError) return failure("Não foi possível verificar o vínculo atual.");
   if (existingLink && existingLink.user_id !== user?.id)
-    return failure("Este colaborador já possui outra conta vinculada. Nenhum vínculo foi substituído.");
+    return failure(
+      "Este colaborador já possui outra conta vinculada. Nenhum vínculo foi substituído.",
+    );
 
   let temporaryPassword: string | undefined;
   let createdNewUser = false;
@@ -169,6 +174,15 @@ async function provisionCollaboratorAccess(
       password,
       email_confirm: true,
     });
+    if (context.userId)
+      await auditAccess(
+        context.userId,
+        customPassword ? "mobile_password_manual" : "mobile_password_generated",
+        user.id,
+        collaborator.id,
+        reset.error ? "failure" : "success",
+        { phase: "password", password_changed: !reset.error },
+      );
     if (reset.error)
       return failure(
         reset.error.code === "weak_password"
@@ -198,6 +212,15 @@ async function provisionCollaboratorAccess(
     );
   }
 
+  if (context.userId && !existingLink)
+    await auditAccess(
+      context.userId,
+      "mobile_access_created",
+      user.id,
+      collaborator.id,
+      "success",
+      { phase: "linked" },
+    );
   return {
     ok: true,
     matricula: collaborator.matricula,
@@ -357,8 +380,20 @@ export const provisionMobileAccess = createServerFn({ method: "POST" })
       .eq("id", data.collaboratorId)
       .single();
     if (error || !collaborator)
-      return { ok: false as const, message: "Colaborador não encontrado no cadastro compartilhado." };
-    return provisionCollaboratorAccess(context, collaborator, true);
+      return {
+        ok: false as const,
+        message: "Colaborador não encontrado no cadastro compartilhado.",
+      };
+    const result = await provisionCollaboratorAccess(context, collaborator, true);
+    await auditAccess(
+      context.userId,
+      "mobile_password_generated",
+      null,
+      collaborator.id,
+      result.ok ? "success" : "failure",
+      { access_ready: result.ok },
+    );
+    return result;
   });
 
 export const setMobileAccessPassword = createServerFn({ method: "POST" })
@@ -372,8 +407,20 @@ export const setMobileAccessPassword = createServerFn({ method: "POST" })
       .eq("id", data.collaboratorId)
       .single();
     if (error || !collaborator)
-      return { ok: false as const, matricula: "", message: "Colaborador não encontrado no cadastro compartilhado." };
+      return {
+        ok: false as const,
+        matricula: "",
+        message: "Colaborador não encontrado no cadastro compartilhado.",
+      };
     const result = await provisionCollaboratorAccess(context, collaborator, true, data.password);
+    await auditAccess(
+      context.userId,
+      "mobile_password_manual",
+      null,
+      collaborator.id,
+      result.ok ? "success" : "failure",
+      { access_ready: result.ok },
+    );
     if (!result.ok) return result;
     return {
       ok: true as const,

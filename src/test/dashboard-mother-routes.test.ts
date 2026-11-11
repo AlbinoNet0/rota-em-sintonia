@@ -14,14 +14,14 @@ describe("Visão geral por rota-mãe", () => {
     const { active, history } = splitDashboardMotherRoutes(routes, groups, subroutes);
     expect(active).toHaveLength(1);
     expect(history).toHaveLength(0);
-    expect(active[0].code).toBe("RT-0001");
-    expect(active[0].status).toBe("em_andamento");
-    expect(active[0].subrouteCount).toBe(2);
-    expect(active[0].memberRouteIds).toEqual(["run-1", "run-2", "run-3"]);
+    expect(active[0]?.code).toBe("RT-0001");
+    expect(active[0]?.status).toBe("em_andamento");
+    expect(active[0]?.subrouteCount).toBe(2);
+    expect(active[0]?.memberRouteIds).toEqual(["run-1", "run-2", "run-3"]);
   });
   it("inclui uma mãe sem ocorrências", () => {
     const { active } = splitDashboardMotherRoutes([], groups, subroutes);
     expect(active).toHaveLength(1);
-    expect(active[0].status).toBe("disponivel");
+    expect(active[0]?.status).toBe("disponivel");
   });
 });

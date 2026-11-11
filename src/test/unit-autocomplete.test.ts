@@ -11,7 +11,7 @@ const units = [
 describe("Busca de unidades", () => {
   it("sugere por nome ignorando acentos e caixa", () => {
     expect(findUnitSuggestions(units, "sao jose").map((unit) => unit.id)).toEqual(["u1", "u3", "u4"]);
-    expect(matchesUnitQuery(units[0], "SAO")).toBe(true);
+    expect(matchesUnitQuery({id:"u1",name:"São José",address:"Rua das Flores"}, "SAO")).toBe(true);
   });
 
   it("sugere também pelo endereço", () => {
@@ -22,6 +22,6 @@ describe("Busca de unidades", () => {
   it("limita sugestões sem alterar os identificadores", () => {
     expect(findUnitSuggestions(units, "", 2)).toHaveLength(2);
     expect(findUnitSuggestions(units, "inexistente")).toHaveLength(0);
-    expect(findUnitSuggestions(units, "São José")[0].id).toBe("u1");
+    expect(findUnitSuggestions(units, "São José")[0]?.id).toBe("u1");
   });
 });

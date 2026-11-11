@@ -85,6 +85,13 @@
       "when": 1794310540879,
       "tag": "0011_bounded_operational_identifiers",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794396366414,
+      "tag": "0012_access_security_audit",
+      "breakpoints": true
     }
   ]
 }

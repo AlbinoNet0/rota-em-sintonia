@@ -31,8 +31,8 @@ type PlaceSelect = Event & {
   placePrediction?: { toPlace: () => GooglePlace };
 };
 type Props = {
-  lat?: number;
-  lng?: number;
+  lat?: number | undefined;
+  lng?: number | undefined;
   address?: string;
   onSelect: (coordinates: Coordinates) => void;
   onPlaceSelect: (place: Coordinates & { address?: string }) => void;

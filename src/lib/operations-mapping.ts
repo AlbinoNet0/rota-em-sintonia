@@ -1,5 +1,5 @@
 import type { AppState, ChangeRequest, ChangeStatus, Collaborator, EventType, OpEvent, Point, Route, RouteStatus, Vehicle, VehicleStatus } from "./store";
-import { formatSubrouteNumber } from "./route-identifiers";
+import { formatRouteDisplayNumber, formatSubrouteNumber } from "./route-identifiers";
 
 export type OperationsData = Pick<AppState, "collaborators" | "vehicles" | "routes" | "events" | "changes">;
 

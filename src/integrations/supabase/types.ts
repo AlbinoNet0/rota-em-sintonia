@@ -590,20 +590,38 @@ export type Database = {
         Row: {
           actor_id: string
           created_at: string
+          details: Json
           event: string
           id: string
+          result: string
+          session_key: string | null
+          source: string
+          target_collaborator_id: string | null
+          target_user_id: string | null
         }
         Insert: {
           actor_id: string
           created_at?: string
+          details?: Json
           event: string
           id?: string
+          result?: string
+          session_key?: string | null
+          source?: string
+          target_collaborator_id?: string | null
+          target_user_id?: string | null
         }
         Update: {
           actor_id?: string
           created_at?: string
+          details?: Json
           event?: string
           id?: string
+          result?: string
+          session_key?: string | null
+          source?: string
+          target_collaborator_id?: string | null
+          target_user_id?: string | null
         }
         Relationships: []
       }
@@ -705,6 +723,17 @@ export type Database = {
         Returns: number
       }
       account_mfa_satisfied: { Args: never; Returns: boolean }
+      admin_access_logs: {
+        Args: {
+          _event?: string
+          _from?: string
+          _page?: number
+          _result?: string
+          _search?: string
+          _to?: string
+        }
+        Returns: Json
+      }
       admin_assign_route: {
         Args: {
           _collaborator_id: string
@@ -802,6 +831,21 @@ export type Database = {
         Returns: string
       }
       my_collaborator_id: { Args: never; Returns: string }
+      record_access_audit: {
+        Args: {
+          _actor: string
+          _collaborator?: string
+          _details?: Json
+          _event: string
+          _result?: string
+          _target_user?: string
+        }
+        Returns: undefined
+      }
+      record_verified_access: {
+        Args: { _logout?: boolean }
+        Returns: undefined
+      }
       save_prototype_workspace: {
         Args: { _expected_revision: number; _payload: Json }
         Returns: number

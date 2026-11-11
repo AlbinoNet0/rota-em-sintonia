@@ -1,3 +1,4 @@
+import { AccessLogsPanel } from "@/features/access/access-logs-panel";
 import type React from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -12,7 +13,12 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
-import { inviteAdministrator, listAccounts, setAdministrator, updateDisplayName } from "@/lib/accounts.functions";
+import {
+  inviteAdministrator,
+  listAccounts,
+  setAdministrator,
+  updateDisplayName,
+} from "@/lib/accounts.functions";
 import { provisionMobileAccess, setMobileAccessPassword } from "@/lib/collaborators.functions";
 import { pageHead } from "@/lib/page-head";
 import { Button } from "@/components/ui/button";
@@ -37,15 +43,11 @@ export const Route = createFileRoute("/_authenticated/admin/contas")({
   component: Accounts,
 });
 
-const eventLabels: Record<string, string> = {
-  role_granted: "Acesso administrativo concedido",
-  role_revoked: "Acesso administrativo removido",
-  collaborator_linked: "Acesso do colaborador vinculado",
-  collaborator_unlinked: "Vínculo do colaborador removido",
-  workspace_saved: "Cópia salva",
-};
-
 function Accounts() {
+  const [tab, setTab] = useState<"invite" | "users" | "logs">("users");
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const initial = Route.useLoaderData();
   const { user } = Route.useRouteContext();
   const [data, setData] = useState(initial);
@@ -87,7 +89,14 @@ function Accounts() {
       setInviteFeedback({ ok: false, text: "O nome deve ter entre 2 e 60 caracteres." });
       return;
     }
-    if (!window.confirm("Enviar convite de administrador para " + email + "? Essa pessoa terá acesso administrativo completo.")) return;
+    if (
+      !window.confirm(
+        "Enviar convite de administrador para " +
+          email +
+          "? Essa pessoa terá acesso administrativo completo.",
+      )
+    )
+      return;
     setBusy(true);
     setInviteFeedback(null);
     try {
@@ -97,10 +106,19 @@ function Accounts() {
         setInviteName("");
         setInviteEmail("");
         setListWarning("");
-        try { await refresh(); } catch { setListWarning("O convite foi enviado, mas a lista não atualizou agora. Recarregue a página."); }
+        try {
+          await refresh();
+        } catch {
+          setListWarning(
+            "O convite foi enviado, mas a lista não atualizou agora. Recarregue a página.",
+          );
+        }
       }
     } catch {
-      setInviteFeedback({ ok: false, text: "Não foi possível enviar o convite. Confira o nome e o e-mail." });
+      setInviteFeedback({
+        ok: false,
+        text: "Não foi possível enviar o convite. Confira o nome e o e-mail.",
+      });
     } finally {
       setBusy(false);
     }
@@ -120,7 +138,11 @@ function Accounts() {
       setEditing(null);
       setRenameFeedback({ ok: true, text: "Nome atualizado." });
       setListWarning("");
-      try { await refresh(); } catch { setListWarning("O nome foi salvo, mas a lista não atualizou agora. Recarregue a página."); }
+      try {
+        await refresh();
+      } catch {
+        setListWarning("O nome foi salvo, mas a lista não atualizou agora. Recarregue a página.");
+      }
       void router.invalidate();
     } catch {
       setRenameFeedback({ ok: false, text: "Não foi possível atualizar o nome." });
@@ -167,18 +189,21 @@ function Accounts() {
       setPasswordTarget(null);
       setNewMobilePassword("");
       setConfirmMobilePassword("");
+      try {
+        await refresh();
+      } catch {
+        setListWarning("Senha definida, mas a lista não atualizou.");
+      }
     } catch {
-      setMobilePasswordError("Não foi possível confirmar a alteração. Verifique a conexão e tente novamente.");
+      setMobilePasswordError(
+        "Não foi possível confirmar a alteração. Verifique a conexão e tente novamente.",
+      );
     } finally {
       setPasswordBusy(false);
     }
   };
 
-  const changeAdministrator = async (
-    userId: string,
-    username: string,
-    enabled: boolean,
-  ) => {
+  const changeAdministrator = async (userId: string, username: string, enabled: boolean) => {
     if (userId === user.id) return;
     const action = enabled ? "Conceder administração para " : "Revogar administração de ";
     if (!window.confirm(action + username + "?")) return;
@@ -186,8 +211,14 @@ function Accounts() {
     setBusy(true);
     try {
       await update({ data: { userId, enabled } });
-      await refresh();
-      toast.success(enabled ? "Acesso administrativo autorizado." : "Acesso administrativo removido.");
+      toast.success(
+        enabled ? "Acesso administrativo autorizado." : "Acesso administrativo removido.",
+      );
+      try {
+        await refresh();
+      } catch {
+        setListWarning("Permissão alterada, mas a lista não atualizou.");
+      }
     } catch {
       toast.error("Não foi possível alterar o acesso administrativo.");
     } finally {
@@ -195,33 +226,95 @@ function Accounts() {
     }
   };
 
+  const matches = (name: string, identity: string, status: string, type: string) =>
+    (!typeFilter || typeFilter === type) &&
+    (!statusFilter || statusFilter === status) &&
+    (name + " " + identity).toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR"));
+  const admins = [...data.administrators, ...data.pendingAdminAccounts];
+  const filteredAdmins = admins.filter((a) =>
+    matches(
+      a.display_name ?? a.username,
+      a.email,
+      a.isAdmin ? (a.invitedPending ? "pendente" : "autorizado") : "pendente",
+      "admin",
+    ),
+  );
+  const filteredCollaborators = data.collaborators.filter((c) =>
+    matches(c.name, c.matricula, c.status, "collaborator"),
+  );
   return (
     <>
       <PageHeader
         title="Acessos"
-        subtitle="Administradores do sistema e colaboradores do transporte têm áreas próprias."
+        subtitle="Contas administrativas, usuários do transporte e histórico de segurança."
       />
-
-      <div className="space-y-6">
-        <section className="card-surface space-y-5 p-4 md:p-6">
-          <div>
-            <h2 className="text-lg font-bold">Acessos de administradores</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Autorize contas administrativas cadastradas e remova permissões quando necessário.
-            </p>
-          </div>
-
-          <form onSubmit={submitInvite} className="rounded-lg border p-4 space-y-3" aria-busy={busy}>
+      <div
+        role="tablist"
+        aria-label="Áreas de Acessos"
+        className="mb-7 grid gap-2 rounded-lg border-2 border-foreground/50 bg-card p-2 shadow-sm sm:grid-cols-3"
+      >
+        {(
+          [
+            { id: "invite", label: "Cadastrar administrador", icon: ShieldCheck },
+            { id: "users", label: "Usuários", icon: CheckCircle2 },
+            { id: "logs", label: "Logs", icon: CircleDashed },
+          ] as const
+        ).map((item) => (
+          <Button
+            key={item.id}
+            role="tab"
+            id={`access-${item.id}-tab`}
+            aria-controls={`access-${item.id}-panel`}
+            aria-selected={tab === item.id}
+            variant={tab === item.id ? "default" : "ghost"}
+            className="h-auto justify-start whitespace-normal py-3"
+            onClick={() => {
+              setTab(item.id);
+              setEditing(null);
+            }}
+          >
+            <item.icon className="h-4 w-4 shrink-0" />
+            {item.label}
+          </Button>
+        ))}
+      </div>
+      {tab === "invite" && (
+        <section
+          role="tabpanel"
+          id="access-invite-panel"
+          aria-labelledby="access-invite-tab"
+          className="max-w-4xl space-y-4"
+        >
+          <h2 className="text-xl font-semibold">Cadastrar administrador</h2>
+          <form onSubmit={submitInvite} className="space-y-4" aria-busy={busy}>
             <h3 className="text-sm font-semibold">Convidar novo administrador</h3>
-            <p className="text-sm text-muted-foreground">A pessoa recebe um e-mail e define a própria senha pelo link.</p>
+            <p className="text-sm text-muted-foreground">
+              A pessoa recebe um e-mail e define a própria senha pelo link.
+            </p>
             <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
               <label className="space-y-1 text-sm font-medium">
                 Nome de exibição
-                <input className={inputCls} value={inviteName} onChange={(e) => setInviteName(e.target.value)} required minLength={2} maxLength={60} autoComplete="off" />
+                <input
+                  className={inputCls}
+                  value={inviteName}
+                  onChange={(e) => setInviteName(e.target.value)}
+                  required
+                  minLength={2}
+                  maxLength={60}
+                  autoComplete="off"
+                />
               </label>
               <label className="space-y-1 text-sm font-medium">
                 E-mail
-                <input className={inputCls} type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} required maxLength={254} autoComplete="off" />
+                <input
+                  className={inputCls}
+                  type="email"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  required
+                  maxLength={254}
+                  autoComplete="off"
+                />
               </label>
               <Button type="submit" disabled={busy || !!provisioningId}>
                 {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
@@ -229,273 +322,318 @@ function Accounts() {
               </Button>
             </div>
             {inviteFeedback && (
-              <p role={inviteFeedback.ok ? "status" : "alert"} className={inviteFeedback.ok ? "text-sm text-success" : "text-sm text-danger"}>
+              <p
+                role={inviteFeedback.ok ? "status" : "alert"}
+                className={inviteFeedback.ok ? "text-sm text-success" : "text-sm text-danger"}
+              >
                 {inviteFeedback.text}
               </p>
             )}
           </form>
 
-          <div>
-            <h3 className="mb-3 text-sm font-semibold">Administradores autorizados</h3>
-            {listWarning && <p role="alert" className="mb-2 text-sm text-warning">{listWarning}</p>}
-            {renameFeedback && (
-              <p role={renameFeedback.ok ? "status" : "alert"} className={renameFeedback.ok ? "mb-2 text-sm text-success" : "mb-2 text-sm text-danger"}>
-                {renameFeedback.text}
-              </p>
-            )}
-            {data.administrators.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhuma conta administrativa autorizada.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px] text-left text-sm">
-                  <thead className="text-muted-foreground">
-                    <tr className="border-b">
-                      <th className="py-2 pr-3 font-semibold">Conta</th>
-                      <th className="pr-3 font-semibold">Cadastrada em</th>
-                      <th className="text-right font-semibold">Ação</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.administrators.map((account) => (
-                      <tr key={account.id} className="border-b last:border-0">
-                        <td className="py-3 pr-3">
-                          {editing?.id === account.id ? (
-                            <span className="flex flex-wrap items-center gap-2">
-                              <input aria-label="Nome de exibição" className={inputCls + " max-w-xs"} value={editing.value} maxLength={60} onChange={(e) => setEditing({ id: account.id, value: e.target.value })} />
-                              <Button size="sm" disabled={busy} onClick={() => void saveName()}>{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}Salvar</Button>
-                              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(null)}>Cancelar</Button>
-                            </span>
-                          ) : (
-                            <span className="mr-2 inline-flex items-center gap-2">
-                              <span className="font-medium">{account.display_name ?? account.username}</span>
-                              <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setRenameFeedback(null); setEditing({ id: account.id, value: account.display_name ?? account.username }); }}>Editar nome</Button>
-                            </span>
-                          )}
-                          <Pill tone="success" icon={ShieldCheck}>
-                            Administrador
-                          </Pill>
-                        </td>
-                        <td className="pr-3">
-                          {new Date(account.created_at).toLocaleDateString("pt-BR")}
-                        </td>
-                        <td className="py-3 text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy || !!provisioningId || account.id === user.id}
-                            onClick={() =>
-                              void changeAdministrator(account.id, account.display_name ?? account.username, false)
-                            }
-                          >
-                            Revogar acesso
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          <div className="border-t pt-4">
-            <h3 className="mb-1 text-sm font-semibold">Contas aguardando autorização</h3>
-            <p className="mb-3 text-sm text-muted-foreground">
-              Autorize somente contas que devem administrar o sistema.
+          <p className="text-sm text-muted-foreground">
+            Convide somente pessoas autorizadas. O convite concede administração; cada pessoa cria a
+            própria senha e mantém a verificação de segurança da conta.
+          </p>
+          {listWarning && (
+            <p role="alert" className="text-warning">
+              {listWarning}
             </p>
-            {data.pendingAdminAccounts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhuma conta aguardando autorização.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px] text-left text-sm">
-                  <thead className="text-muted-foreground">
-                    <tr className="border-b">
-                      <th className="py-2 pr-3 font-semibold">Conta</th>
-                      <th className="pr-3 font-semibold">Cadastrada em</th>
-                      <th className="text-right font-semibold">Ação</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.pendingAdminAccounts.map((account) => (
-                      <tr key={account.id} className="border-b last:border-0">
-                        <td className="py-3 pr-3 font-medium">{account.display_name ?? account.username}</td>
-                        <td className="pr-3">
-                          {new Date(account.created_at).toLocaleDateString("pt-BR")}
-                        </td>
-                        <td className="py-3 text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy || !!provisioningId}
-                            onClick={() =>
-                              void changeAdministrator(account.id, account.display_name ?? account.username, true)
-                            }
-                          >
-                            Autorizar administrador
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          <div className="border-t pt-4">
-            <h3 className="mb-2 text-sm font-semibold">Eventos de segurança</h3>
-            {data.events.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Ainda não há eventos registrados.</p>
-            ) : (
-              <ul className="divide-y">
-                {data.events.map((event, index) => (
-                  <li className="py-2 text-sm" key={event.created_at + event.event + index}>
-                    {eventLabels[event.event] ?? "Evento de acesso"} ·{" "}
-                    {new Date(event.created_at).toLocaleString("pt-BR")}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </section>
-
-        <section className="card-surface space-y-4 p-4 md:p-6">
-          <div>
-            <h2 className="text-lg font-bold">Acessos dos colaboradores do transporte</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Gere uma senha temporária ou defina uma senha própria para o APK. O login usa a matrícula completa; a senha personalizada é definida somente por um administrador.
-            </p>
-          </div>
-
-          {data.collaborators.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Cadastre primeiro os colaboradores na página Colaboradores.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[920px] text-left text-sm">
-                <thead className="text-muted-foreground">
-                  <tr className="border-b">
-                    <th className="py-2 pr-3 font-semibold">Colaborador</th>
-                    <th className="pr-3 font-semibold">Matrícula</th>
-                    <th className="pr-3 font-semibold">Situação</th>
-                    <th className="pr-3 font-semibold">Acesso no APK</th>
-                    <th className="text-right font-semibold">Ação</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.collaborators.map((collaborator) => (
-                    <tr key={collaborator.id} className="border-b last:border-0">
-                      <td className="py-3 pr-3 font-medium">{collaborator.name}</td>
-                      <td className="pr-3">{collaborator.matricula}</td>
-                      <td className="pr-3">
-                        {collaborator.status === "ativo" ? (
-                          <Pill tone="success" icon={CheckCircle2}>Ativo</Pill>
-                        ) : (
-                          <Pill tone="muted" icon={Ban}>Inativo</Pill>
-                        )}
-                      </td>
-                      <td className="pr-3">
-                        {collaborator.status !== "ativo" ? (
-                          <Pill tone="muted" icon={Ban}>Bloqueado</Pill>
-                        ) : collaborator.mobileAccessReady ? (
-                          <Pill tone="success" icon={CheckCircle2}>Pronto</Pill>
-                        ) : (
-                          <Pill tone="warning" icon={CircleDashed}>Pendente</Pill>
-                        )}
-                      </td>
-                      <td className="py-3 text-right">
-                        <div className="flex flex-wrap justify-end gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy || !!provisioningId || collaborator.status !== "ativo"}
-                          onClick={async () => {
-                            const verb = collaborator.mobileAccessReady ? "repor" : "gerar";
-                            if (
-                              !window.confirm(
-                                "Deseja " +
-                                  verb +
-                                  " o acesso de " +
-                                  collaborator.name +
-                                  "? Se já houver uma conta da matrícula, a senha será redefinida e exibida uma única vez.",
-                              )
-                            )
-                              return;
-
-                            setProvisioningId(collaborator.id);
-                            try {
-                              const result = await provision({
-                                data: { collaboratorId: collaborator.id },
-                              });
-                              if (!result.ok) {
-                                toast.error(result.message);
-                                return;
-                              }
-                              if (result.temporaryPassword) {
-                                setCredentials({
-                                  matricula: result.matricula,
-                                  temporaryPassword: result.temporaryPassword,
-                                });
-                              }
-                              toast.success(result.message);
-                              try {
-                                await refresh();
-                              } catch {
-                                toast.error(
-                                  "Acesso criado, mas a lista não conseguiu atualizar agora.",
-                                );
-                              }
-                            } catch {
-                              toast.error(
-                                "Não foi possível gerar o acesso. Confirme a permissão administrativa e tente novamente.",
-                              );
-                            } finally {
-                              setProvisioningId(null);
-                            }
-                          }}
-                        >
-                          {provisioningId === collaborator.id ? (
-                            <LoaderCircle className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <KeyRound className="h-4 w-4" />
-                          )}
-                          {collaborator.mobileAccessReady ? "Repor acesso" : "Gerar acesso"}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy || !!provisioningId || passwordBusy || collaborator.status !== "ativo"}
-                          onClick={() => {
-                            setPasswordTarget({
-                              id: collaborator.id,
-                              name: collaborator.name,
-                              matricula: collaborator.matricula,
-                              accessReady: collaborator.mobileAccessReady,
-                            });
-                            setNewMobilePassword("");
-                            setConfirmMobilePassword("");
-                            setMobilePasswordError("");
-                          }}
-                        >
-                          <KeyRound className="h-4 w-4" />
-                          {collaborator.mobileAccessReady ? "Definir senha" : "Criar com senha"}
-                        </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           )}
         </section>
-      </div>
+      )}
+      {tab === "users" && (
+        <section
+          role="tabpanel"
+          id="access-users-panel"
+          aria-labelledby="access-users-tab"
+          className="space-y-5"
+        >
+          <div className="flex flex-wrap justify-between gap-3">
+            <h2 className="text-xl font-semibold">Usuários</h2>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={async () => {
+                try {
+                  await refresh();
+                  setListWarning("");
+                } catch {
+                  setListWarning("Não foi possível atualizar a lista.");
+                }
+              }}
+            >
+              Atualizar
+            </Button>
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 border-y py-4 text-sm">
+            <span>
+              <strong>{admins.length}</strong> contas administrativas
+            </span>
+            <span>
+              <strong>
+                {data.pendingAdminAccounts.length +
+                  data.administrators.filter((a) => a.invitedPending).length}
+              </strong>{" "}
+              pendentes
+            </span>
+            <span>
+              <strong>{data.collaborators.length}</strong> colaboradores
+            </span>
+            <span>
+              <strong>
+                {
+                  data.collaborators.filter((c) => c.mobileAccessReady && c.status === "ativo")
+                    .length
+                }
+              </strong>{" "}
+              acessos móveis ativos
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-sm">
+              Buscar nome, matrícula ou e-mail
+              <input
+                className={inputCls}
+                maxLength={100}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+            <label className="text-sm">
+              Tipo
+              <select
+                className={inputCls}
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+              >
+                <option value="">Todos</option>
+                <option value="admin">Administrador</option>
+                <option value="collaborator">Colaborador</option>
+              </select>
+            </label>
+            <label className="text-sm">
+              Situação
+              <select
+                className={inputCls}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="">Todas</option>
+                <option value="autorizado">Autorizado</option>
+                <option value="pendente">Pendente</option>
+                <option value="ativo">Ativo</option>
+                <option value="inativo">Inativo</option>
+              </select>
+            </label>
+          </div>
+          {listWarning && (
+            <p role="alert" className="text-warning">
+              {listWarning}
+            </p>
+          )}
+          {renameFeedback && (
+            <p role="status" className={renameFeedback.ok ? "text-success" : "text-danger"}>
+              {renameFeedback.text}
+            </p>
+          )}
+          {filteredAdmins.length + filteredCollaborators.length === 0 && (
+            <p className="py-8 text-muted-foreground">Nenhum usuário encontrado.</p>
+          )}
+          <div className="divide-y border-y">
+            {filteredAdmins.map((account) => (
+              <article key={account.id} className="grid gap-3 py-4 lg:grid-cols-[1fr_160px_1fr]">
+                <div className="min-w-0">
+                  <p className="font-semibold break-words">
+                    {account.display_name ?? account.username}
+                  </p>
+                  <p className="break-all text-sm text-muted-foreground">
+                    {account.email || "E-mail indisponível"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Cadastro: {new Date(account.created_at).toLocaleDateString("pt-BR")}
+                  </p>
+                </div>
+                <div className="text-sm">
+                  <Pill tone={account.isAdmin ? "success" : "warning"} icon={ShieldCheck}>
+                    Administrador
+                  </Pill>
+                  <p className="mt-2">
+                    {account.isAdmin
+                      ? account.invitedPending
+                        ? "Autorizado · convite pendente"
+                        : "Autorizado"
+                      : "Autorização pendente"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                  {editing?.id === account.id ? (
+                    <>
+                      <input
+                        aria-label="Nome de exibição"
+                        className={inputCls + " max-w-xs"}
+                        value={editing.value}
+                        maxLength={60}
+                        onChange={(e) => setEditing({ id: account.id, value: e.target.value })}
+                      />
+                      <Button size="sm" disabled={busy} onClick={() => void saveName()}>
+                        Salvar
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
+                        Cancelar
+                      </Button>
+                    </>
+                  ) : (
+                    account.isAdmin && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() =>
+                          setEditing({
+                            id: account.id,
+                            value: account.display_name ?? account.username,
+                          })
+                        }
+                      >
+                        Editar nome
+                      </Button>
+                    )
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy || !!provisioningId || account.id === user.id}
+                    onClick={() =>
+                      void changeAdministrator(
+                        account.id,
+                        account.display_name ?? account.username,
+                        !account.isAdmin,
+                      )
+                    }
+                  >
+                    {account.isAdmin ? "Revogar acesso" : "Autorizar administrador"}
+                  </Button>
+                  {account.id === user.id && (
+                    <span className="text-xs text-muted-foreground">Sua conta protegida</span>
+                  )}
+                </div>
+              </article>
+            ))}
+            {filteredCollaborators.map((collaborator) => (
+              <article
+                key={collaborator.id}
+                className="grid gap-3 py-4 lg:grid-cols-[1fr_160px_1fr]"
+              >
+                <div>
+                  <p className="font-semibold">{collaborator.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {collaborator.matricula} · Colaborador
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Atualizado: {new Date(collaborator.updated_at).toLocaleDateString("pt-BR")}
+                  </p>
+                </div>
+                <div className="text-sm">
+                  <Pill
+                    tone={collaborator.status === "ativo" ? "success" : "muted"}
+                    icon={collaborator.status === "ativo" ? CheckCircle2 : Ban}
+                  >
+                    {collaborator.status === "ativo" ? "Ativo" : "Inativo"}
+                  </Pill>
+                  <p className="mt-2">
+                    APK:{" "}
+                    {collaborator.status !== "ativo"
+                      ? "Bloqueado"
+                      : collaborator.mobileAccessReady
+                        ? "Pronto"
+                        : "Pendente"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy || !!provisioningId || collaborator.status !== "ativo"}
+                    onClick={async () => {
+                      const verb = collaborator.mobileAccessReady ? "repor" : "gerar";
+                      if (
+                        !window.confirm(
+                          "Deseja " +
+                            verb +
+                            " o acesso de " +
+                            collaborator.name +
+                            "? Se já houver uma conta da matrícula, a senha será redefinida e exibida uma única vez.",
+                        )
+                      )
+                        return;
 
-      <Dialog
-        open={!!passwordTarget}
-        onOpenChange={(open) => !open && closeMobilePasswordDialog()}
-      >
+                      setProvisioningId(collaborator.id);
+                      try {
+                        const result = await provision({
+                          data: { collaboratorId: collaborator.id },
+                        });
+                        if (!result.ok) {
+                          toast.error(result.message);
+                          return;
+                        }
+                        if (result.temporaryPassword) {
+                          setCredentials({
+                            matricula: result.matricula,
+                            temporaryPassword: result.temporaryPassword,
+                          });
+                        }
+                        toast.success(result.message);
+                        try {
+                          await refresh();
+                        } catch {
+                          toast.error("Acesso criado, mas a lista não conseguiu atualizar agora.");
+                        }
+                      } catch {
+                        toast.error(
+                          "Não foi possível gerar o acesso. Confirme a permissão administrativa e tente novamente.",
+                        );
+                      } finally {
+                        setProvisioningId(null);
+                      }
+                    }}
+                  >
+                    {provisioningId === collaborator.id ? (
+                      <LoaderCircle className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <KeyRound className="h-4 w-4" />
+                    )}
+                    {collaborator.mobileAccessReady ? "Repor acesso" : "Gerar acesso"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={
+                      busy || !!provisioningId || passwordBusy || collaborator.status !== "ativo"
+                    }
+                    onClick={() => {
+                      setPasswordTarget({
+                        id: collaborator.id,
+                        name: collaborator.name,
+                        matricula: collaborator.matricula,
+                        accessReady: collaborator.mobileAccessReady,
+                      });
+                      setNewMobilePassword("");
+                      setConfirmMobilePassword("");
+                      setMobilePasswordError("");
+                    }}
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    {collaborator.mobileAccessReady ? "Definir senha" : "Criar com senha"}
+                  </Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+      {tab === "logs" && <AccessLogsPanel />}
+      <Dialog open={!!passwordTarget} onOpenChange={(open) => !open && closeMobilePasswordDialog()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Definir senha do acesso móvel</DialogTitle>
@@ -524,7 +662,8 @@ function Accounts() {
                 onChange={(event) => setNewMobilePassword(event.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                Use 8 a 128 caracteres. A política configurada no serviço de autenticação continua ativa.
+                Use 8 a 128 caracteres. A política configurada no serviço de autenticação continua
+                ativa.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -570,7 +709,8 @@ function Accounts() {
           <DialogHeader>
             <DialogTitle>Acesso móvel pronto</DialogTitle>
             <DialogDescription>
-              Copie estes dados e entregue ao colaborador. A senha aparece apenas agora; se for perdida, gere uma nova nesta página.
+              Copie estes dados e entregue ao colaborador. A senha aparece apenas agora; se for
+              perdida, gere uma nova nesta página.
             </DialogDescription>
           </DialogHeader>
           {credentials && (
@@ -584,6 +724,7 @@ function Accounts() {
                 </label>
                 <input
                   id="mobile-temporary-password"
+                  type="password"
                   aria-label="Senha temporária do acesso móvel"
                   autoComplete="off"
                   className={inputCls + " font-mono"}

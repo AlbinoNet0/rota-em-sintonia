@@ -20,6 +20,6 @@ export function formatRouteDisplayNumber(value?: number) {
     ? String(value).padStart(4, "0") : "—";
 }
 
-export function executionLabel(route: { code: string; displayNumber?: number; scheduledFor?: string }) {
+export function executionLabel(route: { code: string; displayNumber?: number | undefined; scheduledFor?: string | undefined }) {
   return `${route.code} · ${formatRouteDisplayNumber(route.displayNumber)}${route.scheduledFor ? ` · ${route.scheduledFor.split("-").reverse().join("/")}` : ""}`;
 }

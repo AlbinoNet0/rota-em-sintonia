@@ -42,7 +42,7 @@ type UnitSearchInputProps = {
   onSelect: (unit: SearchableUnit) => void;
   placeholder?: string;
   ariaLabel?: string;
-  selectedUnitId?: string;
+  selectedUnitId?: string | undefined;
   selectOnFocus?: boolean;
 };
 
