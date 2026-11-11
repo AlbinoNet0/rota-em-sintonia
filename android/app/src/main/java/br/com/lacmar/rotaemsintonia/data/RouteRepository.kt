@@ -9,9 +9,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 private const val MAX_ROUTE_DURATION_MS = 8 * 60 * 60 * 1000L
+private val routeZone = ZoneId.of("America/Sao_Paulo")
+private fun scheduledForToday(value: String?): Boolean = value != null &&
+    runCatching { Instant.parse(value).atZone(routeZone).toLocalDate() == LocalDate.now(routeZone) }.getOrDefault(false)
 
 class RouteRepository(
     private val context: Context,
@@ -56,6 +61,35 @@ class RouteRepository(
         SyncScheduler.stop(context)
     }
 
+    suspend fun cancelTodaySubroute(routeId: String, password: String, reason: String) = withContext(Dispatchers.IO) {
+        val session = sessionStore.read()
+            ?: throw BackendException("AUTH_SESSION_REQUIRED", 401, "Faça login novamente.")
+        val route = database.routeDao().get(session.userId, routeId)
+            ?: throw BackendException("ROUTE_NOT_FOUND_LOCAL", 404, "Sincronize as rotas novamente.")
+        if ((route.subrouteId == null && route.parentCode == null) ||
+            route.status != "atribuida" || !scheduledForToday(route.scheduledAt)
+        ) {
+            throw BackendException("CANCEL_NOT_TODAY", 409, "Só é possível cancelar uma sub-rota ainda não iniciada, atribuída para hoje.")
+        }
+        if (reason.trim().length !in 5..300) {
+            throw BackendException("CANCEL_REASON_REQUIRED", 400, "Informe um motivo com 5 a 300 caracteres.")
+        }
+        try {
+            api.verifyCurrentPassword(session, password)
+        } catch (error: BackendException) {
+            if (error.statusCode == 400 || error.statusCode == 401) {
+                throw BackendException("CANCEL_PASSWORD_INVALID", 401, "Senha incorreta. A sub-rota não foi cancelada.")
+            }
+            throw error
+        }
+        val status = api.cancelTodaySubroute(session, routeId, reason.trim())
+        if (status != "cancelada") {
+            throw BackendException("CANCEL_SERVER_UNCONFIRMED", 502, "O servidor não confirmou o cancelamento; sincronize e confira o estado.")
+        }
+        database.routeDao().updateStatus(session.userId, routeId, "incompleta")
+        SyncScheduler.enqueueNow(context)
+    }
+
     suspend fun recordEvent(routeId: String, type: String, pointId: String? = null, note: String? = null, category: String? = null) =
         withContext(Dispatchers.IO) {
             if (type == "inicio") {
@@ -64,6 +98,20 @@ class RouteRepository(
                 val activeTracking = database.routeTrackingDao().getActive(userId)
                 if (activeTracking != null && activeTracking.routeId != routeId) {
                     throw BackendException("ROUTE_TRACKING_ALREADY_ACTIVE", 409, "Finalize a rota que já está em andamento antes de iniciar outra.")
+                }
+                val requested = database.routeDao().get(userId, routeId)
+                if (requested != null && (requested.subrouteId != null || requested.parentCode != null)) {
+                    val routes = database.routeDao().observe(userId).firstOrNull().orEmpty()
+                        .filter { (it.subrouteId != null || it.parentCode != null) &&
+                            it.status in setOf("atribuida", "em_andamento") &&
+                            (scheduledForToday(it.scheduledAt) || it.status == "em_andamento") }
+                        .sortedWith(compareBy<RouteEntity>(
+                            { if (it.status == "em_andamento") 0 else 1 },
+                            { it.scheduledAt.orEmpty() }, { it.id },
+                        ))
+                    if (!scheduledForToday(requested.scheduledAt) || routes.firstOrNull()?.id != routeId) {
+                        throw BackendException("ROUTE_OUT_OF_ORDER", 409, "Conclua ou cancele a sub-rota anterior de hoje antes de iniciar esta.")
+                    }
                 }
             }
             val location = if (type == "inicio" || type == "finalizacao") {
