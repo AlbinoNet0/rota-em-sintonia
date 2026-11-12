@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MapPin, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
@@ -8,7 +9,8 @@ import { UnitSearchInput, matchesUnitQuery } from "@/components/unit-autocomplet
 import { UnitLocationSearchMap } from "@/components/unit-location-search-map";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { loadSubrouteAdminData, saveUnit } from "@/lib/subroutes.functions";
+import { saveUnit } from "@/lib/subroutes.functions";
+import { subrouteAdminQueryOptions, SUBROUTE_ADMIN_QUERY_KEY } from "@/lib/admin-queries";
 
 export const Route = createFileRoute("/_authenticated/admin/unidades")({
   head: () => ({ meta: [{ title: "Unidades — Painel administrativo" }, { name: "description", content: "Cadastro de unidades, endereços e geolocalização." }] }),
@@ -19,10 +21,11 @@ type Unit = { id: string; name: string; address: string; lat: number; lng: numbe
 type Form = { id: string | null; name: string; address: string; lat?: number; lng?: number; active: boolean };
 
 function UnitsPage() {
-  const loadCall = useServerFn(loadSubrouteAdminData);
   const saveCall = useServerFn(saveUnit);
-  const [units, setUnits] = useState<Unit[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { data, isPending: loading, isError: loadFailed } = useQuery(subrouteAdminQueryOptions());
+  const units = (data?.units ?? []) as Unit[];
+  const saveLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -31,29 +34,22 @@ function UnitsPage() {
   const [form, setForm] = useState<Form | null>(null);
 
   async function refresh() {
-    setLoading(true);
-    try {
-      const data = await loadCall();
-      setUnits(data.units as Unit[]);
-      setError("");
-    } catch {
-      setError("Não foi possível carregar as unidades. Verifique a conexão e tente novamente.");
-    } finally { setLoading(false); }
+    await queryClient.invalidateQueries({ queryKey: SUBROUTE_ADMIN_QUERY_KEY });
   }
-  useEffect(() => { void refresh(); }, []);
 
   const visibleUnits = units.filter((unit) => unit.active !== showInactive);
   const filtered = visibleUnits.filter((unit) => (!selectedUnitId || unit.id === selectedUnitId) && matchesUnitQuery(unit, query));
   async function save() {
-    if (!form) return;
+    if (saveLock.current || !form) return;
     if (form.lat == null || form.lng == null) { setError("Marque a localização da unidade no mapa."); return; }
+    saveLock.current = true;
     setBusy(true); setError("");
     try {
       const result = await saveCall({ data: { ...form, lat: form.lat, lng: form.lng } });
       if (!result.ok) { setError(result.message); return; }
       await refresh(); setForm(null); toast.success(form.id ? "Unidade atualizada" : "Unidade cadastrada");
     } catch { setError("Não foi possível salvar a unidade. Tente novamente."); }
-    finally { setBusy(false); }
+    finally { saveLock.current = false; setBusy(false); }
   }
 
   return <>
@@ -64,7 +60,7 @@ function UnitsPage() {
       <Button variant={showInactive ? "secondary" : "outline"} onClick={() => { setShowInactive(true); setSelectedUnitId(null); }}>Inativas ({units.filter((unit) => !unit.active).length})</Button>
       <div className="min-w-0 flex-1 sm:max-w-md"><UnitSearchInput id="search-units" ariaLabel="Buscar unidades" units={visibleUnits} value={query} selectedUnitId={selectedUnitId ?? undefined} placeholder="Buscar unidade por nome ou endereço" onValueChange={(text) => { setQuery(text); setSelectedUnitId(null); }} onSelect={(unit) => { setQuery(unit.name); setSelectedUnitId(unit.id); }} /></div>
     </div>
-    {error && !form && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
+    {(error || loadFailed) && !form && <div role="alert" className="mb-4 text-sm text-danger">{error || "Não foi possível carregar as unidades. Verifique a conexão e tente novamente."} <Button variant="outline" size="sm" onClick={() => void refresh()}>Tentar novamente</Button></div>}
     {loading ? <p className="text-sm text-muted-foreground">Carregando unidades…</p> : filtered.length === 0 ? <div className="card-surface border-2 border-black p-6 text-sm text-muted-foreground">Nenhuma unidade encontrada nesta lista.</div> : (
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {filtered.map((unit) => <article key={unit.id} className="card-surface border-2 border-black bg-card p-5 shadow-sm">
