@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@supabase/supabase-js";
-import { classifyAuthFailure, verifyBrowserUser } from "./auth-failure";
+import { classifyAuthFailure, clearBrowserAuthNavigationCache, verifyBrowserUser, verifyBrowserUserForNavigation } from "./auth-failure";
 
 const verifiedUser = { id: "test-user" } as User;
 
@@ -75,5 +75,50 @@ describe("verifyBrowserUser", () => {
       data: { user: verifiedUser },
       error: { status: 503 },
     }))).toEqual({ kind: "temporarily_unavailable" });
+  });
+});
+
+describe("short-lived navigation verification", () => {
+  afterEach(() => {
+    clearBrowserAuthNavigationCache();
+    vi.useRealTimers();
+  });
+
+  it("reuses a recently server-verified user during fast panel switches", async () => {
+    clearBrowserAuthNavigationCache();
+    const getUser = vi.fn(async () => ({ data: { user: verifiedUser }, error: null }));
+    expect((await verifyBrowserUserForNavigation(getUser)).kind).toBe("authenticated");
+    expect((await verifyBrowserUserForNavigation(getUser)).kind).toBe("authenticated");
+    expect(getUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("invalidates cached identity after sign-in or sign-out", async () => {
+    clearBrowserAuthNavigationCache();
+    const getUser = vi.fn(async () => ({ data: { user: verifiedUser }, error: null }));
+    await verifyBrowserUserForNavigation(getUser);
+    clearBrowserAuthNavigationCache();
+    await verifyBrowserUserForNavigation(getUser);
+    expect(getUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("never caches a temporary auth outage as a valid identity", async () => {
+    clearBrowserAuthNavigationCache();
+    const getUser = vi.fn(async () => ({
+      data: { user: null },
+      error: { status: 503, message: "temporarily unavailable" },
+    }));
+    expect((await verifyBrowserUserForNavigation(getUser)).kind).toBe("temporarily_unavailable");
+    expect((await verifyBrowserUserForNavigation(getUser)).kind).toBe("temporarily_unavailable");
+    expect(getUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("expires its microcache rather than extending sessions indefinitely", async () => {
+    vi.useFakeTimers();
+    clearBrowserAuthNavigationCache();
+    const getUser = vi.fn(async () => ({ data: { user: verifiedUser }, error: null }));
+    await verifyBrowserUserForNavigation(getUser);
+    await vi.advanceTimersByTimeAsync(12_001);
+    await verifyBrowserUserForNavigation(getUser);
+    expect(getUser).toHaveBeenCalledTimes(2);
   });
 });
