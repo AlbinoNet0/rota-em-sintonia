@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Plus,
@@ -20,7 +21,8 @@ import {
 import { toast } from "sonner";
 import { formatPhone, isValidPhone } from "@/lib/registration-rules";
 import type { Collaborator, CollabStatus } from "@/lib/store";
-import { useOperations } from "@/lib/use-operations";
+import { OPERATIONS_KEY, useOperations } from "@/lib/use-operations";
+import { ADMIN_COLLABORATORS_QUERY_KEY, COLLABORATOR_ASSIGNMENTS_QUERY_KEY, SUBROUTE_ADMIN_QUERY_KEY } from "@/lib/admin-queries";
 import { assignedRouteNames } from "@/features/collaborators/assigned-routes";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
 import { Pill, EmptyState } from "@/components/status";
@@ -48,7 +50,12 @@ export const Route = createFileRoute("/_authenticated/admin/colaboradores")({
       { property: "og:description", content: "Cadastro e situação dos colaboradores." },
     ],
   }),
-  loader: () => loadCollaboratorAssignments(),
+  loader: ({ context }) => context.queryClient.fetchQuery({
+    queryKey: COLLABORATOR_ASSIGNMENTS_QUERY_KEY,
+    queryFn: () => loadCollaboratorAssignments(),
+    staleTime: 15_000,
+    retry: 1,
+  }),
   component: Page,
 });
 
@@ -56,6 +63,8 @@ type Form = { id?: string; name: string; matricula: string; phone: string; statu
 
 function Page() {
   const definitions = Route.useLoaderData();
+  const queryClient = useQueryClient();
+  const actionLock = useRef(false);
   const { data: operations, loading: operationsLoading } = useOperations();
   const [collaborators, setCollaborators] = useState<Collaborator[]>(operations.collaborators);
   const [mobileAccessByCollaborator, setMobileAccessByCollaborator] = useState<Record<string, boolean>>({});
@@ -70,6 +79,10 @@ function Page() {
   const remove = useServerFn(removeCollaborator);
   const reload = async () => {
     const rows = await read();
+    queryClient.setQueryData(ADMIN_COLLABORATORS_QUERY_KEY, rows);
+    void queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+    void queryClient.invalidateQueries({ queryKey: SUBROUTE_ADMIN_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: COLLABORATOR_ASSIGNMENTS_QUERY_KEY });
     setCollaborators(rows);
     setMobileAccessByCollaborator(
       Object.fromEntries(rows.map((row) => [row.id, row.mobileAccessReady])),
@@ -80,7 +93,12 @@ function Page() {
 
   useEffect(() => {
     let active = true;
-    read()
+    queryClient.fetchQuery({
+      queryKey: ADMIN_COLLABORATORS_QUERY_KEY,
+      queryFn: () => read(),
+      staleTime: 30_000,
+      retry: 1,
+    })
       .then((rows) => {
         if (!active) return;
         setCollaborators(rows);
@@ -98,10 +116,11 @@ function Page() {
     return () => {
       active = false;
     };
-  }, [read]);
+  }, [read, queryClient]);
   const toggleCollaborator = async (id: string) => {
     const collaborator = collaborators.find((c) => c.id === id);
-    if (!collaborator) return;
+    if (actionLock.current || !collaborator) return;
+    actionLock.current = true;
     setBusy(true);
     try {
       const result = await persist({
@@ -123,6 +142,7 @@ function Page() {
     } catch {
       toast.error("Não foi possível alterar a situação. Tente novamente.");
     } finally {
+      actionLock.current = false;
       setBusy(false);
     }
   };
@@ -148,13 +168,14 @@ function Page() {
   );
 
   const save = async () => {
-    if (!form) return;
+    if (actionLock.current || !form) return;
     const e: { name?: string; phone?: string } = {};
     if (form.name.trim().length < 3) e.name = "Informe o nome completo (mín. 3 caracteres).";
     if (!isValidPhone(form.phone))
       e.phone = "Informe DDD e telefone com 10 ou 11 dígitos, ou deixe em branco.";
     setErrors(e);
     if (Object.keys(e).length) return;
+    actionLock.current = true;
     setBusy(true);
     try {
       const result = await persist({
@@ -182,6 +203,7 @@ function Page() {
     } catch {
       toast.error("Não foi possível salvar. Confira os dados e tente novamente.");
     } finally {
+      actionLock.current = false;
       setBusy(false);
     }
   };
