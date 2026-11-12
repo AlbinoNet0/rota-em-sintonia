@@ -15,11 +15,11 @@ describe("App routing", () => {
       expect(matches.some((m) => m.routeId === "/_authenticated/admin")).toBe(true);
     }
   });
-  it("keeps demonstration and recovery publicly reachable", () => {
+  it("keeps login and recovery publicly reachable", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     for (const path of ["/auth", "/reset-password"]) expect(router.matchRoutes(path).some((m) => m.routeId === "/_authenticated")).toBe(false);
   });
-  it("protects the operational screen", () => {
+  it("keeps legacy mobile URLs behind the account gate", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     expect(router.matchRoutes("/mobile").some((m) => m.routeId === "/_authenticated")).toBe(true);
   });

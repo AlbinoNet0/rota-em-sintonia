@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RouteExecutionsPanel } from "@/features/routes/route-executions-panel";
 import { CalendarDays, ChevronDown, ChevronUp, Pencil, Plus, Route as RouteIcon, UserRoundCheck, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -8,7 +9,9 @@ import { PageHeader, Field, inputCls } from "@/components/admin-ui";
 import { UnitPicker } from "@/components/unit-autocomplete";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { assignRouteGroup, assignSubroute, loadSubrouteAdminData, saveRouteGroup, saveSubroute } from "@/lib/subroutes.functions";
+import { assignRouteGroup, assignSubroute, saveRouteGroup, saveSubroute } from "@/lib/subroutes.functions";
+import { subrouteAdminQueryOptions, SUBROUTE_ADMIN_QUERY_KEY, COLLABORATOR_ASSIGNMENTS_QUERY_KEY } from "@/lib/admin-queries";
+import { OPERATIONS_KEY } from "@/lib/use-operations";
 
 export const Route = createFileRoute("/_authenticated/admin/roteiros")({
   head: () => ({ meta: [{ title: "Rotas — Painel administrativo" }, { name: "description", content: "Gestão integrada de rotas-mãe, sub-rotas, execuções e atribuições." }] }),
@@ -36,20 +39,21 @@ const normalizeStops = (stops: Stop[]) => stops.map((stop, index) => ({
 }));
 
 function RouteGroupsPage() {
-  const loadCall = useServerFn(loadSubrouteAdminData);
+  const queryClient = useQueryClient();
+  const { data, isPending: loading, isError: loadFailed } = useQuery(subrouteAdminQueryOptions());
+  const actionLock = useRef(false);
   const saveGroupCall = useServerFn(saveRouteGroup);
   const saveSubrouteCall = useServerFn(saveSubroute);
   const assignGroupCall = useServerFn(assignRouteGroup);
   const assignSubrouteCall = useServerFn(assignSubroute);
-  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [groups, setGroups] = useState<RouteGroup[]>([]);
-  const [subroutes, setSubroutes] = useState<Subroute[]>([]);
-  const [stops, setStops] = useState<StopRow[]>([]);
-  const [units, setUnits] = useState<Unit[]>([]);
-  const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const groups = (data?.routeGroups ?? []) as RouteGroup[];
+  const subroutes = (data?.subroutes ?? []) as Subroute[];
+  const stops = (data?.stops ?? []) as StopRow[];
+  const units = (data?.units ?? []) as Unit[];
+  const collaborators = (data?.collaborators ?? []) as Collaborator[];
+  const vehicles = (data?.vehicles ?? []) as Vehicle[];
   const [groupForm, setGroupForm] = useState<{ id: string | null; code: string; name: string } | null>(null);
   const [subrouteForm, setSubrouteForm] = useState<SubrouteForm | null>(null);
   const [assignment, setAssignment] = useState<{ kind: "route" | "subroute"; id: string; title: string; collaboratorId: string; vehicleId?: string } | null>(null);
@@ -57,16 +61,13 @@ function RouteGroupsPage() {
   const [section, setSection] = useState<"structure" | "executions">("structure");
 
   async function refresh() {
-    setLoading(true);
-    try {
-      const data = await loadCall();
-      setGroups(data.routeGroups as RouteGroup[]); setSubroutes(data.subroutes as Subroute[]); setStops(data.stops as StopRow[]);
-      setUnits(data.units as Unit[]); setCollaborators(data.collaborators as Collaborator[]); setVehicles(data.vehicles as Vehicle[]);
-      setError("");
-    } catch { setError("Não foi possível carregar rotas, unidades e atribuições. Verifique a conexão."); }
-    finally { setLoading(false); }
+    // The same snapshot also feeds Units and the overview; invalidate after edits.
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: SUBROUTE_ADMIN_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY }),
+      queryClient.invalidateQueries({ queryKey: COLLABORATOR_ASSIGNMENTS_QUERY_KEY }),
+    ]);
   }
-  useEffect(() => { void refresh(); }, []);
 
   const unitMap = useMemo(() => new Map(units.map((unit) => [unit.id, unit])), [units]);
   const collaboratorMap = useMemo(() => new Map(collaborators.map((person) => [person.id, person])), [collaborators]);
@@ -85,20 +86,22 @@ function RouteGroupsPage() {
   }
 
   async function saveGroup() {
-    if (!groupForm) return;
+    if (actionLock.current || !groupForm) return;
+    actionLock.current = true;
     setBusy(true); setError("");
     try {
       const result = await saveGroupCall({ data: groupForm });
       if (!result.ok) { setError(result.message); return; }
       await refresh(); setGroupForm(null); toast.success(groupForm.id ? "Rota atualizada" : "Rota criada");
     } catch { setError("Não foi possível salvar a rota."); }
-    finally { setBusy(false); }
+    finally { actionLock.current = false; setBusy(false); }
   }
 
   async function saveSubrouteDefinition() {
-    if (!subrouteForm) return;
+    if (actionLock.current || !subrouteForm) return;
     const available = new Set(units.filter((unit) => unit.active).map((unit) => unit.id));
     if (subrouteForm.stops.some((stop) => !stop.unitId || !available.has(stop.unitId))) { setError("Existem unidades pendentes. Selecione as unidades restantes antes de salvar a edição."); return; }
+    actionLock.current = true;
     setBusy(true); setError("");
     try {
       const result = await saveSubrouteCall({ data: {
@@ -109,11 +112,12 @@ function RouteGroupsPage() {
       if (!result.ok) { setError(result.message); return; }
       await refresh(); setSubrouteForm(null); toast.success("Sub-rota e sequência de unidades salvas");
     } catch { setError("Não foi possível salvar a sub-rota. Revise os horários e a sequência."); }
-    finally { setBusy(false); }
+    finally { actionLock.current = false; setBusy(false); }
   }
 
   async function saveAssignment() {
-    if (!assignment) return;
+    if (actionLock.current || !assignment) return;
+    actionLock.current = true;
     setBusy(true); setError("");
     try {
       const result = assignment.kind === "route"
@@ -123,7 +127,7 @@ function RouteGroupsPage() {
       await refresh(); setAssignment(null);
       toast.success(assignment.kind === "route" ? "A rota e as sub-rotas herdadas foram atualizadas" : assignment.collaboratorId ? "Atribuição individual salva" : "Sub-rota voltou a herdar a atribuição da rota");
     } catch { setError("Não foi possível salvar a atribuição."); }
-    finally { setBusy(false); }
+    finally { actionLock.current = false; setBusy(false); }
   }
 
   const activePeople = collaborators.filter((person) => person.status === "ativo");
@@ -150,7 +154,7 @@ function RouteGroupsPage() {
     {section === "structure" ? <section role="tabpanel" id="route-structure-panel" aria-labelledby="route-structure-tab">
     <PageHeader title="Rotas-mãe e sub-rotas" subtitle="A atribuição da rota-mãe é herdada pelas sub-rotas, salvo exceções individuais."
       actions={<Button onClick={() => { setError(""); setGroupForm({ id: null, code: "", name: "" }); }}><Plus className="h-4 w-4" />Nova rota-mãe</Button>} />
-    {error && !groupForm && !subrouteForm && !assignment && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
+    {(error || loadFailed) && !groupForm && !subrouteForm && !assignment && <div role="alert" className="mb-4 text-sm text-danger">{error || "Não foi possível carregar rotas e sub-rotas. Verifique a conexão."} <Button size="sm" variant="outline" onClick={() => void refresh()}>Tentar novamente</Button></div>}
     {loading ? <p className="text-sm text-muted-foreground">Carregando rotas e sub-rotas…</p> : groups.length === 0 ? <div className="card-surface p-6"><p className="font-medium">Nenhuma rota configurada com sub-rotas ainda.</p><p className="mt-1 text-sm text-muted-foreground">Cadastre primeiro as unidades na aba Unidades e depois crie a rota principal.</p></div> : (
       <div className="space-y-4">
         {groups.map((group) => {

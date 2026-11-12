@@ -60,3 +60,50 @@ export async function verifyBrowserUser(
 
 export const TEMPORARY_AUTH_MESSAGE =
   "Não foi possível verificar sua sessão agora. Confira a conexão e tente novamente. Sua conta não foi desconectada.";
+
+
+/**
+ * Navigation-only microcache. Every successful entry was verified by the
+ * Auth server; protected data and mutations STILL require server authorization.
+ * Never cache failures, and invalidate this cache when auth state changes.
+ */
+let verifiedNavigation: { check: BrowserAuthCheck; expiresAt: number } | null = null;
+let pendingNavigation: Promise<BrowserAuthCheck> | null = null;
+let navigationGeneration = 0;
+const NAVIGATION_AUTH_TTL_MS = 12_000;
+
+export function clearBrowserAuthNavigationCache(): void {
+  navigationGeneration++;
+  verifiedNavigation = null;
+  pendingNavigation = null;
+}
+
+export async function verifyBrowserUserForNavigation(
+  getUser: () => Promise<{ data: { user: User | null }; error: unknown }>,
+): Promise<BrowserAuthCheck> {
+  if (verifiedNavigation && verifiedNavigation.expiresAt > Date.now()) {
+    return verifiedNavigation.check;
+  }
+  if (pendingNavigation) return pendingNavigation;
+
+  const generation = navigationGeneration;
+  const verification = verifyBrowserUser(getUser).then((check) => {
+    if (generation !== navigationGeneration) {
+      // A sign-in/sign-out occurred while we were checking the old session.
+      return { kind: "temporarily_unavailable" } as BrowserAuthCheck;
+    }
+    if (check.kind === "authenticated") {
+      verifiedNavigation = {
+        check,
+        expiresAt: Date.now() + NAVIGATION_AUTH_TTL_MS,
+      };
+    }
+    return check;
+  });
+  pendingNavigation = verification;
+  try {
+    return await verification;
+  } finally {
+    if (pendingNavigation === verification) pendingNavigation = null;
+  }
+}

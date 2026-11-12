@@ -8,7 +8,6 @@ import { codeSchema, passwordSchema } from "@/lib/account-schema";
 import { pageHead } from "@/lib/page-head";
 import { Field, inputCls } from "@/components/admin-ui";
 import { Button } from "@/components/ui/button";
-import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/_authenticated/security")({
   head: () => pageHead("Segurança da conta", "Verificação em duas etapas, alteração de senha e encerramento das sessões."),
@@ -23,7 +22,6 @@ function SecurityPage() {
   const initial = Route.useLoaderData();
   const { queryClient } = Route.useRouteContext();
   const navigate = useNavigate();
-  const { reset } = useStore();
   const accessFn = useServerFn(readAccountAccess);
   const [factors, setFactors] = useState(initial.factors);
   const [pending, setPending] = useState<{ id: string; qr: string; secret: string } | null>(null);
@@ -73,6 +71,6 @@ function SecurityPage() {
       const { error } = await supabase.auth.updateUser({ password: parsed.data, current_password: current }); if (error) throw error;
       setPassword(""); setCurrent(""); setConfirm(""); setMessage("Senha atualizada.");
     }); }}><Field label="Senha atual" id="current-password"><input id="current-password" type="password" autoComplete="current-password" required maxLength={128} value={current} onChange={(e) => setCurrent(e.target.value)} className={inputCls} /></Field><Field label="Nova senha" id="change-password"><input id="change-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} /></Field><Field label="Confirmar nova senha" id="change-confirm"><input id="change-confirm" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={confirm} onChange={(e) => setConfirm(e.target.value)} className={inputCls} /></Field><Button type="submit" disabled={busy || !verified}><KeyRound />Atualizar senha</Button></form></section>
-    <section className="border-t pt-6"><h2 className="text-xl font-semibold">Sessões</h2><Button variant="outline" className="mt-4" disabled={busy} onClick={() => action(async () => { await queryClient.cancelQueries(); queryClient.clear(); const { error } = await supabase.auth.signOut({ scope: "global" }); if (error) throw error; reset(); await navigate({ to: "/auth", replace: true }); })}><LogOut />Sair de todos os dispositivos</Button></section>
+    <section className="border-t pt-6"><h2 className="text-xl font-semibold">Sessões</h2><Button variant="outline" className="mt-4" disabled={busy} onClick={() => action(async () => { await queryClient.cancelQueries(); queryClient.clear(); const { error } = await supabase.auth.signOut({ scope: "global" }); if (error) throw error; await navigate({ to: "/auth", replace: true }); })}><LogOut />Sair de todos os dispositivos</Button></section>
   </main>;
 }

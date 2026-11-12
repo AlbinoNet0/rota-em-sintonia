@@ -31,8 +31,15 @@ export function useOperations() {
 export function useOperationsRealtime() {
   const queryClient = useQueryClient();
   useEffect(() => {
+    // A single route edit can update several tables in rapid succession.
+    // Coalesce Realtime notifications rather than refetching for each row.
+    let invalidationTimer: ReturnType<typeof setTimeout> | undefined;
     const invalidate = () => {
-      void queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+      if (invalidationTimer) clearTimeout(invalidationTimer);
+      invalidationTimer = setTimeout(() => {
+        invalidationTimer = undefined;
+        void queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+      }, 250);
     };
     const channel = supabase.channel("admin-operations");
     for (const table of ["route_events", "routes", "route_changes"]) {
@@ -40,6 +47,7 @@ export function useOperationsRealtime() {
     }
     channel.subscribe();
     return () => {
+      if (invalidationTimer) clearTimeout(invalidationTimer);
       void supabase.removeChannel(channel);
     };
   }, [queryClient]);

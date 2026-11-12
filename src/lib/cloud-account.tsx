@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { clearBrowserAuthNavigationCache } from "@/lib/auth-failure";
 
 const AccountContext = createContext<{ user: User | null }>({ user: null });
 export function CloudAccountProvider({ children }: { children: ReactNode }) {
@@ -18,6 +19,7 @@ export function CloudAccountProvider({ children }: { children: ReactNode }) {
       if (event === "PASSWORD_RECOVERY") { sessionStorage.setItem("sgr-password-recovery", "1"); return; }
       if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
       transitioned = true;
+      clearBrowserAuthNavigationCache();
       const nextIdentity = session?.user.id ?? null;
       if (identity !== nextIdentity || event === "SIGNED_OUT") {
         void queryClient.cancelQueries();

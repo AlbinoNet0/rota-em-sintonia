@@ -3,6 +3,7 @@ import type React from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
   CheckCircle2,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/accounts.functions";
 import { provisionMobileAccess, setMobileAccessPassword } from "@/lib/collaborators.functions";
 import { pageHead } from "@/lib/page-head";
+import { ADMIN_ACCOUNTS_QUERY_KEY } from "@/lib/admin-queries";
 import { Button } from "@/components/ui/button";
 import { PageHeader, inputCls } from "@/components/admin-ui";
 import { Pill } from "@/components/status";
@@ -39,7 +41,12 @@ export const Route = createFileRoute("/_authenticated/admin/contas")({
       "Acessos",
       "Gerencie separadamente as contas administrativas e os acessos móveis dos colaboradores.",
     ),
-  loader: () => listAccounts(),
+  loader: ({ context }) => context.queryClient.fetchQuery({
+    queryKey: ADMIN_ACCOUNTS_QUERY_KEY,
+    queryFn: () => listAccounts(),
+    staleTime: 15_000,
+    retry: 1,
+  }),
   component: Accounts,
 });
 
@@ -49,6 +56,7 @@ function Accounts() {
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const initial = Route.useLoaderData();
+  const queryClient = useQueryClient();
   const { user } = Route.useRouteContext();
   const [data, setData] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -152,7 +160,9 @@ function Accounts() {
   };
 
   const refresh = async () => {
-    setData(await read());
+    const fresh = await read();
+    queryClient.setQueryData(ADMIN_ACCOUNTS_QUERY_KEY, fresh);
+    setData(fresh);
   };
 
   const closeMobilePasswordDialog = () => {

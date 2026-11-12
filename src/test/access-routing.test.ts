@@ -3,7 +3,7 @@ import { destinationFor, overviewIndicators } from "@/lib/access-routing";
 describe("access routing", () => {
   it("sends pending second factor to security", () => expect(destinationFor({ isAdmin: true, mfaRequired: true })).toBe("/security"));
   it("sends admins to /admin", () => expect(destinationFor({ isAdmin: true, mfaRequired: false })).toBe("/admin"));
-  it("sends regular users to /mobile", () => expect(destinationFor({ isAdmin: false, mfaRequired: false })).toBe("/mobile"));
+  it("directs collaborator accounts away from the admin panel and web simulation", () => expect(destinationFor({ isAdmin: false, mfaRequired: false })).toBe("/access-denied"));
 });
 describe("overview indicators", () => {
   const state = {

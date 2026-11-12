@@ -9,7 +9,11 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    defaultPreloadStaleTime: 0,
+    // Preload on hover/focus. Data requests are deduplicated by React Query.
+    defaultPreload: "intent",
+    defaultPreloadDelay: 120,
+    defaultPreloadStaleTime: 30_000,
+    defaultPendingMs: 300,
   });
 
   return router;

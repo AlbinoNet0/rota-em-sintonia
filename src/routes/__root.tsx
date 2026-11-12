@@ -12,7 +12,6 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { StoreProvider } from "../lib/store";
 import { Toaster } from "../components/ui/sonner";
 import { Button } from "../components/ui/button";
 import { CloudAccountProvider } from "../lib/cloud-account";
@@ -78,7 +77,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Sistema de Gerenciamento de Rotas" },
-      { name: "description", content: "Acesso às interfaces administrativa e operacional do Sistema de Gerenciamento de Rotas." },
+      { name: "description", content: "Acesso ao painel administrativo do Sistema de Gerenciamento de Rotas." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -118,10 +117,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       
-      <CloudAccountProvider><StoreProvider>
+      <CloudAccountProvider>
         <Outlet />
         <Toaster richColors position="top-right" />
-      </StoreProvider></CloudAccountProvider>
+      </CloudAccountProvider>
     </QueryClientProvider>
   );
 }

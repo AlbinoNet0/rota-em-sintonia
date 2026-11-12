@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { loadSubrouteAdminData } from "@/lib/subroutes.functions";
+import { subrouteAdminQueryOptions } from "@/lib/admin-queries";
 import { formatRouteDisplayNumber } from "@/lib/route-identifiers";
 import {
   Activity,
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/admin/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: () => loadSubrouteAdminData(),
+  loader: ({ context }) => context.queryClient.fetchQuery(subrouteAdminQueryOptions()),
   component: Overview,
 });
 
