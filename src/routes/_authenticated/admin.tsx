@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Users, Truck, Route as RouteIcon, BarChart3, Smartphone, Menu, X, MapPinned } from "lucide-react";
-import { useState } from "react";
+import { LayoutDashboard, Users, Truck, Route as RouteIcon, BarChart3, Menu, X, MapPinned } from "lucide-react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { readAccountAccess } from "@/lib/accounts.functions";
 import { permitsAdministration } from "@/lib/account-schema";
 import { redirect } from "@tanstack/react-router";
@@ -18,8 +18,14 @@ export const Route = createFileRoute("/_authenticated/admin")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  beforeLoad: async () => {
-    const access = await readAccountAccess();
+  beforeLoad: async ({ context }) => {
+    // Presentation cache only. Every server mutation validates role, MFA and RLS.
+    const access = await context.queryClient.fetchQuery({
+      queryKey: ["admin-access", context.user.id],
+      queryFn: () => readAccountAccess(),
+      staleTime: 20_000,
+      retry: false,
+    });
     if (!permitsAdministration(access.isAdmin, access.mfaRequired)) throw redirect({ to: access.mfaRequired ? "/security" : "/access-denied" });
     return { accountAccess: access };
   },
@@ -40,6 +46,15 @@ function AdminLayout() {
   useOperationsRealtime();
   const { accountAccess } = Route.useRouteContext();
   const path = useRouterState({ select: (r) => r.location.pathname });
+  const navigating = useRouterState({ select: (r) => r.isLoading });
+  const clickLock = useRef(false);
+  useEffect(() => { if (!navigating) clickLock.current = false; }, [navigating, path]);
+  function navigateOnce(event: MouseEvent<HTMLAnchorElement>, active: boolean) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (active || navigating || clickLock.current) { event.preventDefault(); return; }
+    clickLock.current = true;
+    setOpen(false);
+  }
   const [open, setOpen] = useState(false);
   const isActive = (to: string, exact?: boolean) => (exact ? path === to || path === to + "/" : path.startsWith(to));
 
@@ -54,8 +69,8 @@ function AdminLayout() {
           const active = isActive(n.to, "exact" in n ? n.exact : false) || (n.to === "/admin/roteiros" && path.startsWith("/admin/rotas"));
           return (
             <li key={n.to}>
-              <Link to={n.to} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${active ? "bg-sidebar-primary text-sidebar-primary-foreground" : "hover:bg-sidebar-accent"}`}>
+              <Link to={n.to} onClick={(event) => navigateOnce(event, active)} disabled={navigating && !active} aria-disabled={navigating && !active} aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${active ? "bg-sidebar-primary text-sidebar-primary-foreground" : navigating ? "cursor-wait opacity-60" : "hover:bg-sidebar-accent"}`}>
                 <n.icon className="h-4 w-4" aria-hidden />{n.label}
               </Link>
             </li>
@@ -64,7 +79,7 @@ function AdminLayout() {
       </ul>
       <div className="mt-auto space-y-1 border-t border-sidebar-border pt-4">
         <CloudAccountLink />
-        <Link to="/mobile" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-sidebar-accent"><Smartphone className="h-4 w-4" aria-hidden />Abrir app do colaborador</Link>
+
       </div>
     </nav>
   );
@@ -82,6 +97,7 @@ function AdminLayout() {
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-card/90 px-4 backdrop-blur md:px-8">
           <button className="rounded-md p-2 hover:bg-muted lg:hidden" aria-label={open ? "Fechar menu" : "Abrir menu"} onClick={() => setOpen(!open)}>{open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
           <span className="hidden text-sm text-muted-foreground sm:inline">Administração de rotas</span>
+          {navigating && <span role="status" className="text-xs text-muted-foreground">Abrindo painel…</span>}
           <div className="ml-auto flex items-center gap-3">
             <div className="text-right leading-tight">
               <p className="text-sm font-semibold">{accountAccess.username}</p>
