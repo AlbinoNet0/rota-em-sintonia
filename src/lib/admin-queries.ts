@@ -12,3 +12,7 @@ export const subrouteAdminQueryOptions = () =>
     staleTime: 30_000,
     retry: 1,
   });
+
+export const ADMIN_ACCOUNTS_QUERY_KEY = ["admin-accounts"] as const;
+export const ADMIN_COLLABORATORS_QUERY_KEY = ["admin-collaborators"] as const;
+export const COLLABORATOR_ASSIGNMENTS_QUERY_KEY = ["admin-collaborator-assignments"] as const;
