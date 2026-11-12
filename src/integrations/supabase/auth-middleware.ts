@@ -3,6 +3,7 @@ import { createMiddleware } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from './types'
+import { classifyAuthFailure } from '@/lib/auth-failure'
 
 
 
@@ -91,7 +92,16 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       }
     );
 
-    const { data, error } = await supabase.auth.getClaims(token);
+    let verification;
+    try {
+      verification = await supabase.auth.getClaims(token);
+    } catch {
+      throw new Error('SERVICE_UNAVAILABLE: Não foi possível verificar o token agora.');
+    }
+    const { data, error } = verification;
+    if (error && classifyAuthFailure(error) === 'temporarily_unavailable') {
+      throw new Error('SERVICE_UNAVAILABLE: Não foi possível verificar o token agora.');
+    }
     if (error || !data?.claims) {
       throw new Error('Unauthorized: Invalid token');
     }
