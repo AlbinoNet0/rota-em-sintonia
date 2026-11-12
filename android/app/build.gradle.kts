@@ -61,6 +61,47 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // A release build must be signed with a private production key, never
+    // with the Android debug certificate. CI supplies these values as secrets.
+    signingConfigs {
+        create("production") {
+            val keystorePath = System.getenv("ANDROID_RELEASE_KEYSTORE_PATH")
+                ?.takeIf { it.isNotBlank() } ?: "__missing_release_keystore__.jks"
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("ANDROID_RELEASE_STORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("ANDROID_RELEASE_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("ANDROID_RELEASE_KEY_PASSWORD") ?: ""
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("production")
+        }
+    }
+
+}
+
+// Refuse release builds with missing signing credentials instead of silently
+// producing an unsigned APK that somebody might mistake for distributable.
+tasks.matching { it.name == "validateSigningRelease" }.configureEach {
+    doFirst {
+        val names = listOf(
+            "ANDROID_RELEASE_KEYSTORE_PATH",
+            "ANDROID_RELEASE_STORE_PASSWORD",
+            "ANDROID_RELEASE_KEY_ALIAS",
+            "ANDROID_RELEASE_KEY_PASSWORD",
+        )
+        val missing = names.filter { System.getenv(it).isNullOrBlank() }
+        if (missing.isNotEmpty()) {
+            throw GradleException("Assinatura release ausente: configure " + missing.joinToString(", "))
+        }
+        val keystorePath = System.getenv("ANDROID_RELEASE_KEYSTORE_PATH")!!
+        if (!file(keystorePath).isFile) {
+            throw GradleException("O arquivo keystore de produção não foi encontrado.")
+        }
+    }
 }
 
 kotlin {
