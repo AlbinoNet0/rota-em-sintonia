@@ -73,3 +73,25 @@ O painel e o APK compartilham as mesmas rotas e eventos no Supabase. A chave `se
 
 No build do GitHub Actions, os valores configurados em Actions variables/secrets têm prioridade. Se estiverem ausentes, Gradle lê `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` do `.env` na raiz do repositório. A chave publishable pode estar no APK; nunca inclua `service_role`.
 
+
+
+## APK de produção assinado (release)
+
+**O build debug é apenas para desenvolvimento.** Para entregar o APK aos colaboradores, use o workflow **Android release APK assinado**, que só pode ser executado manualmente na branch `main`.
+
+1. Crie uma **única chave de assinatura de produção**, de propriedade da equipe responsável pelo Rota em Sintonia. Não gere outra para cada versão. Em uma máquina segura com JDK:
+
+   ```bash
+   keytool -genkeypair -v -keystore rota-em-sintonia-release.jks -alias rota-em-sintonia -keyalg RSA -keysize 3072 -validity 10000
+   ```
+
+   Defina senhas fortes, guarde backup criptografado do `.jks` fora do GitHub e preserve a mesma chave para futuras atualizações. **Não coloque o keystore, senhas ou chave de serviço do Supabase no repositório ou no chat.**
+
+2. Codifique o arquivo de assinatura em Base64 para cadastrar como segredo do GitHub Actions. Em Linux, `base64 -w 0 rota-em-sintonia-release.jks > release-keystore.base64`; no macOS, `base64 -i rota-em-sintonia-release.jks | tr -d '\\n' > release-keystore.base64`. Base64 é somente um formato de transporte, **não criptografia**.
+3. Em **GitHub → Settings → Secrets and variables → Actions**, configure os segredos `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_STORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`, `ANDROID_RELEASE_KEY_PASSWORD`. O primeiro é o conteúdo Base64 do arquivo `.jks`; o alias deve coincidir com a chave criada. Mantenha `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` como configurações de build existentes.
+4. Abra **Actions → Android release APK assinado → Run workflow** na branch `main`. O processo executa `assembleRelease`, valida a assinatura com `apksigner verify` e só publica o artefato `rota-em-sintonia-release-apk` se a assinatura for válida.
+5. Antes de disponibilizar aos colaboradores, teste o APK em dispositivos reais, verifique o pacote e o certificado de assinatura e faça testes de instalação, login, permissões, GPS e sincronização. Para produção e atualizações futuras, mantenha o mesmo certificado.
+
+**Importante:** aplicativos debug e release assinados com chaves diferentes não são atualizações compatíveis entre si. Uma instalação debug anterior pode exigir desinstalação antes da release, **o que pode apagar eventos e posições ainda não sincronizados**. Sincronize e valide todos os registros pendentes antes de migrar os celulares.
+
+**Avisos Android/Play Protect:** compilar `release` e assinar corretamente **não removem automaticamente** alertas de apps instalados por arquivo externo. Para uma distribuição sem o aviso habitual de fonte desconhecida, avalie um canal gerenciado da Google Play (teste fechado ou Managed Google Play, conforme a empresa). Se o Play Protect bloquear a instalação, faça o diagnóstico do alerta exato, verifique o APK e, se for um falso positivo, use os canais oficiais de contestação; nunca peça aos colaboradores para desativar a proteção.
