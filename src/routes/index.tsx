@@ -3,6 +3,7 @@ import { LoaderCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { readAccountAccess } from "@/lib/accounts.functions";
 import { destinationFor } from "@/lib/access-routing";
+import { TEMPORARY_AUTH_MESSAGE, verifyBrowserUser } from "@/lib/auth-failure";
 
 export const Route = createFileRoute("/")({
   ssr: false,
@@ -17,8 +18,9 @@ export const Route = createFileRoute("/")({
     ],
   }),
   beforeLoad: async () => {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/auth", replace: true });
+    const auth = await verifyBrowserUser(() => supabase.auth.getUser());
+    if (auth.kind === "unauthenticated") throw redirect({ to: "/auth", replace: true });
+    if (auth.kind === "temporarily_unavailable") throw new Error(TEMPORARY_AUTH_MESSAGE);
     const access = await readAccountAccess();
     throw redirect({ to: destinationFor(access), replace: true });
   },

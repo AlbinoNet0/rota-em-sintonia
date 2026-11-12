@@ -1,11 +1,23 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { classifyAuthFailure } from "@/lib/auth-failure";
 
 export const requireVerifiedAccount = createMiddleware({ type: "function" })
   .middleware([requireSupabaseAuth])
   .server(async ({ context, next }) => {
-    const { data, error } = await context.supabase.auth.getUser();
-    if (error || !data.user) throw new Error("AUTHENTICATION: Entre novamente para continuar.");
+    let verification;
+    try {
+      verification = await context.supabase.auth.getUser();
+    } catch {
+      throw new Error("SERVICE_UNAVAILABLE: Falha temporária na verificação da sessão.");
+    }
+    if (verification.error) {
+      if (classifyAuthFailure(verification.error) === "temporarily_unavailable") {
+        throw new Error("SERVICE_UNAVAILABLE: Falha temporária na verificação da sessão.");
+      }
+      throw new Error("AUTHENTICATION: Entre novamente para continuar.");
+    }
+    if (!verification.data.user) throw new Error("AUTHENTICATION: Entre novamente para continuar.");
     return next();
   });
 export const requireSecondFactor = createMiddleware({ type: "function" })
