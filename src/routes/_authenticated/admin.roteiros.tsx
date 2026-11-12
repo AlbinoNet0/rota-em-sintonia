@@ -10,7 +10,7 @@ import { UnitPicker } from "@/components/unit-autocomplete";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { assignRouteGroup, assignSubroute, saveRouteGroup, saveSubroute } from "@/lib/subroutes.functions";
-import { subrouteAdminQueryOptions, SUBROUTE_ADMIN_QUERY_KEY } from "@/lib/admin-queries";
+import { subrouteAdminQueryOptions, SUBROUTE_ADMIN_QUERY_KEY, COLLABORATOR_ASSIGNMENTS_QUERY_KEY } from "@/lib/admin-queries";
 import { OPERATIONS_KEY } from "@/lib/use-operations";
 
 export const Route = createFileRoute("/_authenticated/admin/roteiros")({
@@ -65,6 +65,7 @@ function RouteGroupsPage() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: SUBROUTE_ADMIN_QUERY_KEY }),
       queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY }),
+      queryClient.invalidateQueries({ queryKey: COLLABORATOR_ASSIGNMENTS_QUERY_KEY }),
     ]);
   }
 
