@@ -79,7 +79,7 @@ function SearchChoice({ id, label, placeholder, choices, value, onChange }: {
     <div className="relative min-w-0">
       <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">{label}</label>
       <div className="relative">
-        <input id={id} className={inputCls + " pr-9"} role="combobox" autoComplete="off"
+        <input id={id} className={inputCls + " !border-2 !border-black dark:!border-white/70 pr-9"} role="combobox" autoComplete="off"
           aria-autocomplete="list" aria-expanded={open} aria-controls={id + "-options"}
           aria-activedescendant={open && matching[highlighted] ? id + "-option-" + highlighted : undefined}
           placeholder={placeholder} value={open ? typed : selected?.label ?? ""}
@@ -97,7 +97,7 @@ function SearchChoice({ id, label, placeholder, choices, value, onChange }: {
           onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange(""); setOpen(false); }}><X className="h-4 w-4"/></button>}
       </div>
       {open && <ul id={id + "-options"} role="listbox" aria-label={label}
-        className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-lg border bg-popover p-1 shadow-lg">
+        className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-lg border-2 border-black bg-popover p-1 shadow-lg dark:border-white/70">
         {matching.length ? matching.map((choice, index) => (
           <li key={choice.id} id={id + "-option-" + index} role="option" aria-selected={choice.id === value}>
             <button type="button" tabIndex={-1} onMouseDown={(event) => event.preventDefault()}
@@ -358,15 +358,15 @@ function Reports() {
   ]);
 
   const executionTable = (items: typeof executions, print = false) => (
-    <div className={print ? "" : "overflow-x-auto"}>
+    <div className={print ? "" : "overflow-x-auto rounded-lg border-2 border-black dark:border-white/70"}>
       <table className="w-full min-w-[880px] text-left text-sm">
-        <thead><tr className="border-b text-muted-foreground">
+        <thead><tr className="border-b-2 border-black bg-muted/50 text-foreground dark:border-white/70">
           {["Data", "Rota / colaborador", "Situação", "Início", "Fim", "Duração", "Ocorrências"].map((heading) =>
             <th scope="col" key={heading} className="px-2 py-3 font-semibold">{heading}</th>)}
           {!print && <th scope="col" className="px-2 py-3 font-semibold">Detalhes</th>}
         </tr></thead>
         <tbody>{items.map((route) => (
-          <tr key={route.id} className="border-b">
+          <tr key={route.id} className="border-b-2 border-black/50 last:border-b-0 hover:bg-muted/30 dark:border-white/50">
             <td className="whitespace-nowrap px-2 py-3">{formatOperationalDay(routeOperationalDay(route))}</td>
             <td className="px-2 py-3">
               <span className="font-semibold">{executionLabel(route)} · {route.name}</span>
@@ -377,7 +377,7 @@ function Reports() {
             <td className="whitespace-nowrap px-2 py-3">{formatOperationalDateTime(route.finishedAt)}</td>
             <td className="whitespace-nowrap px-2 py-3">{route.startedAt && route.finishedAt ? fmtDuration(route.startedAt, route.finishedAt) : "—"}</td>
             <td className="px-2 py-3 tabular-nums">{countEvents(route.id, "ocorrencia")}</td>
-            {!print && <td className="px-2 py-3"><Button size="sm" variant="outline" onClick={() => setDetailId(route.id)}>Ver detalhes</Button></td>}
+            {!print && <td className="px-2 py-3"><Button size="sm" variant="outline" className="border-2 border-black dark:border-white/70" onClick={() => setDetailId(route.id)}>Ver detalhes</Button></td>}
           </tr>
         ))}</tbody>
       </table>
@@ -385,7 +385,7 @@ function Reports() {
   );
 
   const occurrencesList = (items: typeof occurrences) => (
-    <div className="divide-y rounded-xl border bg-card px-4">
+    <div className="divide-y-2 divide-black/70 rounded-lg border-2 border-black bg-card px-4 dark:divide-white/50 dark:border-white/70">
       {items.map((event) => {
         const route = routeById.get(event.routeId);
         return <article key={event.id} className="grid gap-2 py-4 md:grid-cols-[160px_1fr]">
@@ -416,14 +416,20 @@ function Reports() {
   return (
     <div className="execution-report min-w-0">
       <div className="print-hidden">
-        <PageHeader title="Relatórios e histórico"
-          subtitle="Encontre execuções e ocorrências de dias anteriores e gere seu relatório com os filtros escolhidos." />
-        <section aria-label="Pesquisar histórico" className="card-surface mb-5 space-y-5 p-4 md:p-5">
+        <div className="mb-6 border-b-2 border-black pb-4 dark:border-white/70">
+          <PageHeader title="Relatórios e histórico"
+            subtitle="Encontre os registros, confira os resultados e exporte seu relatório." />
+        </div>
+        <section aria-label="Pesquisar histórico" className="mb-5 space-y-5 rounded-xl border-2 border-black bg-card p-4 shadow-sm dark:border-white/70 md:p-5">
+          <div className="border-b-2 border-black pb-4 dark:border-white/70">
+            <h2 className="text-lg font-bold">1. Localizar informações</h2>
+            <p className="text-sm text-muted-foreground">Pesquise por nome, matrícula ou rota. Ajuste o período e a situação apenas se precisar.</p>
+          </div>
           <div>
             <label htmlFor="report-search" className="mb-2 block text-sm font-semibold">Buscar no histórico</label>
             <div className="relative">
               <Search aria-hidden className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
-              <input id="report-search" className={inputCls + " !py-3 pl-10 pr-10"} role="combobox" autoComplete="off"
+              <input id="report-search" className={inputCls + " !border-2 !border-black dark:!border-white/70 !py-3 pl-10 pr-10"} role="combobox" autoComplete="off"
                 aria-autocomplete="list" aria-expanded={showSuggestions && suggestions.length > 0}
                 aria-controls="report-search-options"
                 aria-activedescendant={showSuggestions && suggestions[suggestionIndex] ? "report-search-option-" + suggestionIndex : undefined}
@@ -441,7 +447,7 @@ function Reports() {
                 className="absolute right-3 top-3 rounded p-1 text-muted-foreground hover:bg-muted"><X className="h-4 w-4"/></button>}
               {showSuggestions && term.trim().length >= 2 && (
                 <ul id="report-search-options" role="listbox" aria-label="Sugestões de pesquisa"
-                  className="absolute z-40 mt-1 max-h-72 w-full overflow-auto rounded-lg border bg-popover p-1 shadow-lg">
+                  className="absolute z-40 mt-1 max-h-72 w-full overflow-auto rounded-lg border-2 border-black bg-popover p-1 shadow-lg dark:border-white/70">
                   {suggestions.length ? suggestions.map((item, index) => (
                     <li role="option" aria-selected={index === suggestionIndex} id={"report-search-option-" + index} key={item.kind + ":" + item.id}>
                       <button type="button" tabIndex={-1} onMouseDown={(event) => event.preventDefault()}
@@ -457,7 +463,7 @@ function Reports() {
             </div>
             <p className="mt-2 text-xs text-muted-foreground">Digite pelo menos duas letras ou números. A busca aceita nomes, códigos, matrículas e palavras de ocorrências.</p>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-2 border-t-2 border-black pt-4 dark:border-white/70">
             <p className="text-sm font-semibold">Escolha o período</p>
             <div role="group" aria-label="Período do relatório" className="flex flex-wrap gap-2">
               {([
@@ -470,16 +476,16 @@ function Reports() {
               ))}
             </div>
             {period === "personalizado" && <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Data inicial" id="report-from"><input id="report-from" type="date" className={inputCls}
+              <Field label="Data inicial" id="report-from"><input id="report-from" type="date" className={inputCls + " !border-2 !border-black dark:!border-white/70"}
                 max={yesterday} value={customFrom} onChange={(event) => { setCustomFrom(event.target.value); resetPages(); }}/></Field>
-              <Field label="Data final" id="report-until"><input id="report-until" type="date" className={inputCls}
+              <Field label="Data final" id="report-until"><input id="report-until" type="date" className={inputCls + " !border-2 !border-black dark:!border-white/70"}
                 max={yesterday} min={customFrom || undefined} value={customUntil}
                 onChange={(event) => { setCustomUntil(event.target.value); resetPages(); }}/></Field>
             </div>}
           </div>
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-t-2 border-black pt-4 dark:border-white/70">
             <Field id="report-status" label="Situação da execução">
-              <select id="report-status" className={inputCls + " min-w-[210px]"} value={status}
+              <select id="report-status" className={inputCls + " min-w-[210px] !border-2 !border-black dark:!border-white/70"} value={status}
                 onChange={(event) => { setStatus(event.target.value as Status); resetPages(); }}>
                 <option value="todos">Todas as situações</option>
                 <option value="finalizada">Finalizadas</option>
@@ -488,13 +494,13 @@ function Reports() {
               </select>
             </Field>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
+              <Button variant="outline" className="border-2 border-black dark:border-white/70" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
                 <SlidersHorizontal className="h-4 w-4"/> Mais filtros <ChevronDown className="h-4 w-4"/>
               </Button>
               <Button variant="ghost" onClick={clear}><RotateCcw className="h-4 w-4"/> Limpar filtros</Button>
             </div>
           </div>
-          {advanced && <div className="grid gap-4 border-t pt-4 md:grid-cols-2 xl:grid-cols-4">
+          {advanced && <div className="grid gap-4 border-t-2 border-black pt-4 dark:border-white/70 md:grid-cols-2 xl:grid-cols-4">
             <SearchChoice id="report-collaborator" label="Colaborador" placeholder="Buscar nome ou matrícula"
               choices={collaboratorChoices} value={collaboratorId} onChange={(id) => { setCollaboratorId(id); resetPages(); }}/>
             <SearchChoice id="report-group" label="Rota principal" placeholder="Buscar rota principal"
@@ -504,39 +510,25 @@ function Reports() {
             <SearchChoice id="report-unit" label="Unidade" placeholder="Buscar unidade"
               choices={unitChoices} value={unitId} onChange={(id) => { setUnitId(id); resetPages(); }}/>
           </div>}
-          {chips.length > 0 && <div aria-label="Filtros selecionados" className="flex flex-wrap gap-2">
+          {chips.length > 0 && <div aria-label="Filtros selecionados" className="flex flex-wrap gap-2 border-t-2 border-black pt-4 dark:border-white/70">
             {chips.map((chip, index) => <button type="button" key={index} onClick={chip.remove}
               title={"Remover " + chip.label}
-              className="inline-flex max-w-full items-center gap-2 rounded-full border bg-muted px-3 py-1 text-xs font-medium">
+              className="inline-flex max-w-full items-center gap-2 rounded-full border-2 border-black bg-muted px-3 py-1 text-xs font-medium dark:border-white/70">
               <span className="truncate">{chip.label}</span><X className="h-3 w-3 shrink-0" aria-hidden/>
             </button>)}
           </div>}
-          <p className="text-sm text-muted-foreground">Período: {periodDescription} · {executions.length} execuções e {occurrences.length} ocorrências encontradas.</p>
+          <p role="status" className="rounded-lg border-2 border-black bg-muted/30 px-4 py-3 text-sm font-medium dark:border-white/70">Período: {periodDescription} · {executions.length} execuções e {occurrences.length} ocorrências encontradas.</p>
         </section>
         {invalid && <p role="alert" className="mb-4 text-sm font-medium text-danger">Revise o período: a data final deve ser igual ou posterior à inicial, e ambas devem ser anteriores a hoje.</p>}
         {error && <p role="alert" className="mb-4 text-sm text-danger">{error} <Button size="sm" variant="outline" onClick={() => void refresh()}>Tentar novamente</Button></p>}
         {structureError && <p role="status" className="mb-4 text-sm text-warning">Não foi possível carregar parte dos cadastros de unidades e sub-rotas. A busca nos registros históricos continua disponível.</p>}
         <p className="mb-4 text-sm text-muted-foreground">Os dados do dia atual permanecem na <Link to="/admin" className="font-semibold text-primary hover:underline">Visão geral</Link>. Horários e ocorrências usam o fuso de São Luís.</p>
 
-        <section aria-label="Gerar relatório" className="card-surface mb-8 flex flex-wrap items-center justify-between gap-4 p-4">
-          <div>
-            <h2 className="text-lg font-bold">Gerar relatório</h2>
-            <p className="text-sm text-muted-foreground">Os arquivos incluem todos os resultados dos filtros, mesmo quando há várias páginas.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => window.print()} disabled={loading || Boolean(error) || invalid || (!executions.length && !occurrences.length)}>
-              <Printer className="h-4 w-4"/> Salvar PDF / imprimir
-            </Button>
-            <Button variant="outline" onClick={exportExecutions} disabled={loading || Boolean(error) || invalid || !executions.length}>
-              <Download className="h-4 w-4"/> CSV de execuções
-            </Button>
-            <Button variant="outline" onClick={exportOccurrences} disabled={loading || Boolean(error) || invalid || !occurrences.length}>
-              <Download className="h-4 w-4"/> CSV de ocorrências
-            </Button>
-          </div>
-        </section>
-
-        <section aria-label="Resumo do período" className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mb-3">
+          <h2 className="text-lg font-bold">2. Conferir resultados</h2>
+          <p className="text-sm text-muted-foreground">Os indicadores e tabelas acompanham automaticamente sua pesquisa.</p>
+        </div>
+        <section aria-label="Resumo do período" className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {[
             { label: "Execuções", value: executions.length },
             { label: "Finalizadas", value: completed },
@@ -544,21 +536,39 @@ function Reports() {
             { label: "Não iniciadas", value: notStarted },
             { label: "Ocorrências", value: occurrences.length },
           ].map((item) => (
-            <div key={item.label} className="card-surface p-4">
+            <div key={item.label} className="rounded-lg border-2 border-black bg-card p-4 shadow-sm dark:border-white/70">
               <p className="font-display text-3xl font-bold tabular-nums">{item.value}</p>
               <p className="text-sm text-muted-foreground">{item.label}</p>
             </div>
           ))}
         </section>
 
-        <section aria-labelledby="historico-execucoes" className="space-y-3">
+        <section aria-label="Gerar relatório" className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border-2 border-black bg-card p-4 shadow-sm dark:border-white/70">
+          <div>
+            <h2 className="text-lg font-bold">3. Gerar relatório</h2>
+            <p className="text-sm text-muted-foreground">Os arquivos incluem todos os resultados dos filtros, mesmo quando há várias páginas.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => window.print()} disabled={loading || Boolean(error) || invalid || (!executions.length && !occurrences.length)}>
+              <Printer className="h-4 w-4"/> Salvar PDF / imprimir
+            </Button>
+            <Button variant="outline" className="border-2 border-black dark:border-white/70" onClick={exportExecutions} disabled={loading || Boolean(error) || invalid || !executions.length}>
+              <Download className="h-4 w-4"/> CSV de execuções
+            </Button>
+            <Button variant="outline" className="border-2 border-black dark:border-white/70" onClick={exportOccurrences} disabled={loading || Boolean(error) || invalid || !occurrences.length}>
+              <Download className="h-4 w-4"/> CSV de ocorrências
+            </Button>
+          </div>
+        </section>
+
+        <section aria-labelledby="historico-execucoes" className="mb-5 space-y-4 rounded-xl border-2 border-black bg-card p-4 dark:border-white/70 md:p-5">
           <h2 id="historico-execucoes" className="text-xl font-bold">Histórico de execuções ({executions.length})</h2>
           {loading ? <p role="status">Carregando execuções…</p> : executions.length === 0
             ? <EmptyState title="Nenhuma execução encontrada" text="Altere o período, remova algum filtro ou limpe a pesquisa para consultar outros resultados."/>
             : executionTable(shownExecutions)}
           {pagination(executionPage, executionPages, setExecutionPage)}
         </section>
-        <section aria-labelledby="historico-ocorrencias" className="mt-10 space-y-3">
+        <section aria-labelledby="historico-ocorrencias" className="mb-8 space-y-4 rounded-xl border-2 border-black bg-card p-4 dark:border-white/70 md:p-5">
           <h2 id="historico-ocorrencias" className="text-xl font-bold">Ocorrências registradas ({occurrences.length})</h2>
           {loading ? <p role="status">Carregando ocorrências…</p> : occurrences.length === 0
             ? <EmptyState title="Nenhuma ocorrência encontrada" text="Este filtro não retornou ocorrências registradas."/>
@@ -567,7 +577,7 @@ function Reports() {
         </section>
         <p className="mt-6 text-xs text-muted-foreground">Referência de data: America/Fortaleza (São Luís). A data real de ocorrência prevalece sobre a sincronização. A duração só é calculada quando existem início e fim registrados.</p>
         <Sheet open={Boolean(detailId)} onOpenChange={(open) => !open && setDetailId(null)}>
-          <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
+          <SheetContent side="right" className="w-full overflow-y-auto border-l-2 border-black dark:border-white/70 sm:max-w-xl">
             <SheetHeader>
               <SheetTitle>Detalhes da execução</SheetTitle>
               <SheetDescription>Consulte a rota sem perder a pesquisa e os filtros.</SheetDescription>
@@ -577,7 +587,7 @@ function Reports() {
                 <h3 className="text-lg font-bold">{executionLabel(selectedRoute)} · {selectedRoute.name}</h3>
                 <p className="text-sm text-muted-foreground">{formatOperationalDay(routeOperationalDay(selectedRoute))} · {personName(selectedRoute.collaboratorId)}</p>
               </div>
-              <dl className="grid grid-cols-2 gap-3 rounded-lg border p-4 text-sm">
+              <dl className="grid grid-cols-2 gap-3 rounded-lg border-2 border-black p-4 text-sm dark:border-white/70">
                 <div><dt className="text-muted-foreground">Situação</dt><dd className="font-semibold">{statusName(selectedRoute.status)}</dd></div>
                 <div><dt className="text-muted-foreground">Duração</dt><dd className="font-semibold">{selectedRoute.startedAt && selectedRoute.finishedAt ? fmtDuration(selectedRoute.startedAt, selectedRoute.finishedAt) : "—"}</dd></div>
                 <div><dt className="text-muted-foreground">Início</dt><dd>{formatOperationalDateTime(selectedRoute.startedAt)}</dd></div>
@@ -590,7 +600,7 @@ function Reports() {
               <section>
                 <h4 className="mb-2 font-semibold">Unidades e pontos da rota</h4>
                 {selectedRoute.points.length ? <ol className="space-y-2">
-                  {selectedRoute.points.map((point, index) => <li key={point.id} className="rounded-lg border p-3 text-sm">
+                  {selectedRoute.points.map((point, index) => <li key={point.id} className="rounded-lg border-2 border-black p-3 text-sm dark:border-white/70">
                     <span className="font-semibold">{index + 1}. {point.name}</span>
                     <p className="text-muted-foreground">{point.address}</p>
                     {selectedEvents.filter((event) => event.pointId === point.id && (event.type === "chegada_unidade" || event.type === "saida_unidade"))
@@ -601,7 +611,7 @@ function Reports() {
               <section>
                 <h4 className="mb-2 font-semibold">Histórico de eventos</h4>
                 {selectedEvents.length ? <ol className="space-y-3">
-                  {selectedEvents.map((event) => <li key={event.id} className="border-b pb-3 text-sm">
+                  {selectedEvents.map((event) => <li key={event.id} className="border-b-2 border-black/60 pb-3 text-sm dark:border-white/50">
                     <p className="font-semibold">{event.type === "chegada_unidade" ? "Chegada à unidade" : event.type === "saida_unidade" ? "Saída da unidade" : event.type === "marcador" ? "Marcador" : event.type === "ocorrencia" ? event.category ?? "Ocorrência" : event.type}</p>
                     <p className="text-xs text-muted-foreground">{formatOperationalDateTime(event.createdAt)}</p>
                     {event.pointId && <p className="text-xs">{selectedRoute.points.find((point) => point.id === event.pointId)?.name ?? "Ponto não identificado"}</p>}
