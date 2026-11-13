@@ -45,7 +45,7 @@ val decodedLegacyKey = runCatching {
 }.getOrDefault("")
 if (supabasePublishableKey.startsWith("sb_secret_", ignoreCase = true) ||
     supabasePublishableKey.contains("service_role", ignoreCase = true) ||
-    decodedLegacyKey.contains("\\"service_role\\"")) {
+    decodedLegacyKey.contains("service_role", ignoreCase = true)) {
     throw GradleException("Chave privada do Supabase detectada. Configure somente SUPABASE_PUBLISHABLE_KEY pública.")
 }
 
