@@ -261,6 +261,8 @@ class SupabaseApi {
 
         try {
             connection.requestMethod = method
+            // Nunca siga redirecionamentos com tokens de sessão nos headers.
+            connection.instanceFollowRedirects = false
             connection.connectTimeout = 15_000
             connection.readTimeout = 20_000
             connection.useCaches = false
@@ -323,7 +325,7 @@ class SupabaseApi {
                     serverMessage?.let { "Mensagem do servidor: $it." },
                     serverDetails?.let { "Detalhe do servidor: $it." },
                 ).joinToString(" ")
-                throw BackendException(diagnosticCode, status, "$explanation $details", endpoint, serverCode)
+                throw BackendException(diagnosticCode, status, if (BuildConfig.DEBUG) "$explanation $details" else explanation, endpoint, serverCode)
             }
             return raw
         } catch (_: SocketTimeoutException) {
