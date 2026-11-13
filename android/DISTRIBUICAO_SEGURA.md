@@ -32,7 +32,7 @@ Em **GitHub → rota-em-sintonia → Settings → Secrets and variables → Acti
 
 A URL do servidor e a chave pública são `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, via Variables ou Secrets. **Nunca** configurar a chave secreta de serviço.
 
-Em **Actions → Android release APK assinado → Run workflow → main**, o fluxo executa o lint, gera `app-release.apk`, verifica a assinatura e o pacote e publica o arquivo com `SHA256SUMS.txt` dentro do artifact `rota-em-sintonia-release-apk`.
+Em **Actions → Android release APK assinado → Run workflow → main**, o fluxo executa o lint, gera `app-release.apk`, verifica a assinatura e o pacote e publica o arquivo com `SHA256SUMS.txt` dentro do artifact `rota-em-sintonia-release-apk`. Também gera e verifica o `app-release.aab` no artifact `rota-em-sintonia-play-aab` para a Play Console.
 
 Se o workflow falhar ou os segredos de assinatura estiverem ausentes, **não distribua nenhum APK** como substituto. Corrija primeiro o erro.
 
@@ -52,7 +52,7 @@ Antes de liberar, teste instalação e atualização em um aparelho limpo, Andro
 
 ## 4. Como enviar ao colaborador
 
-**Preferencial: distribuição gerenciada.** Para uma organização, use Google Play (teste interno/fechado) ou Managed Google Play com identidade de desenvolvedor verificada, oferecendo instalação e atualizações controladas. O fluxo de publicação pelo Google Play pode requerer um Android App Bundle (AAB) e cadastro na Play Console: o workflow de APK não faz essa publicação automaticamente.
+**Preferencial: distribuição gerenciada.** Para uma organização, use Google Play (teste interno/fechado) ou Managed Google Play com identidade de desenvolvedor verificada, oferecendo instalação e atualizações controladas. O mesmo workflow também gera o artifact **`rota-em-sintonia-play-aab`**, com `app-release.aab` assinado e checksum SHA-256, para envio ao Google Play Console. **AAB não instala diretamente no celular**: a Google Play gera e entrega os APKs. O upload/cadastro na Play Console e a aprovação não são automáticos.
 
 **APK direto, após validação:**
 1. Coloque **somente** `app-release.apk` assinado em armazenamento corporativo de acesso restrito (não um repositório público de links sem controle).
