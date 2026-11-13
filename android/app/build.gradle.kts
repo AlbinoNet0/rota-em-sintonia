@@ -27,7 +27,9 @@ val supabaseUrl = backendConfig("SUPABASE_URL", "VITE_SUPABASE_URL")
 val supabasePublishableKey = backendConfig("SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY")
 val parsedSupabaseUri = runCatching { URI(supabaseUrl) }.getOrNull()
 val supabaseUrlIsValid = parsedSupabaseUri?.let {
-    it.scheme == "https" && !it.host.isNullOrBlank()
+    it.scheme == "https" && !it.host.isNullOrBlank() &&
+        it.userInfo == null && it.rawQuery == null && it.rawFragment == null &&
+        (it.path.isNullOrEmpty() || it.path == "/")
 } == true
 
 if (!supabaseUrlIsValid) {
@@ -35,6 +37,16 @@ if (!supabaseUrlIsValid) {
 }
 if (supabasePublishableKey.isBlank()) {
     throw GradleException("Configure SUPABASE_PUBLISHABLE_KEY antes de gerar o APK conectado.")
+}
+// Qualquer chave embutida no APK pode ser extraída: NUNCA aceite uma chave secreta.
+val decodedLegacyKey = runCatching {
+    val payload = supabasePublishableKey.split(".").getOrNull(1) ?: ""
+    String(java.util.Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)
+}.getOrDefault("")
+if (supabasePublishableKey.startsWith("sb_secret_", ignoreCase = true) ||
+    supabasePublishableKey.contains("service_role", ignoreCase = true) ||
+    decodedLegacyKey.contains("\\"service_role\\"")) {
+    throw GradleException("Chave privada do Supabase detectada. Configure somente SUPABASE_PUBLISHABLE_KEY pública.")
 }
 
 android {
@@ -45,8 +57,8 @@ android {
         applicationId = "br.com.lacmar.rotaemsintonia"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
         buildConfigField("String", "SUPABASE_URL", JsonOutput.toJson(supabaseUrl))
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", JsonOutput.toJson(supabasePublishableKey))
     }
