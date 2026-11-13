@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Plus, Search, Pencil, Archive, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
 import { formatPlate, isValidPlate, normalizePlate } from "@/lib/registration-rules";
 import { useServerFn } from "@tanstack/react-start";
 import { type VehicleStatus } from "@/lib/store";
 import { useOperations } from "@/lib/use-operations";
+import { subrouteAdminQueryOptions } from "@/lib/admin-queries";
+import { assignedVehicleRouteNames } from "@/features/collaborators/assigned-routes";
 import { saveVehicle, setVehicleArchived } from "@/lib/operations.functions";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
 import { VehiclePill, EmptyState, vehicleLabel } from "@/components/status";
@@ -30,6 +33,10 @@ type Form = { id?: string; plate: string; model: string; capacity: string; statu
 
 function Page() {
   const { data: state, loading, refresh } = useOperations();
+  const { data: definitions, isPending: assignmentsLoading, isError: assignmentsError } = useQuery(subrouteAdminQueryOptions());
+  const routesByVehicle = useMemo(() => new Map(state.vehicles.map((vehicle) => [
+    vehicle.id, definitions ? assignedVehicleRouteNames(vehicle.id, definitions, state.routes) : [],
+  ])), [state.vehicles, state.routes, definitions]);
   const saveCall = useServerFn(saveVehicle);
   const archiveCall = useServerFn(setVehicleArchived);
   const [busy, setBusy] = useState(false);
@@ -88,7 +95,7 @@ function Page() {
       {loading ? <p className="text-sm text-muted-foreground">Carregando veículos…</p> : list.length === 0 ? <EmptyState title={archiveView === "archived" ? "Nenhum veículo arquivado" : "Nenhum veículo ativo encontrado"} /> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {list.map((v) => {
-            const linked = state.routes.filter((r) => r.vehicleId === v.id && r.status !== "finalizada" && r.status !== "incompleta");
+            const linked = routesByVehicle.get(v.id) ?? [];
             return (
               <article key={v.id} className="card-surface p-5">
                 <div className="flex items-start justify-between gap-2">
@@ -96,8 +103,12 @@ function Page() {
                   <VehiclePill s={v.status} />
                 </div>
                 <div className="mt-4 border-t pt-3 text-sm">
-                  <p className="font-semibold">Rotas vinculadas</p>
-                  <p className="text-muted-foreground">{linked.length ? linked.map((r) => `${r.code} ${r.name}`).join(" · ") : "Nenhuma rota vinculada"}</p>
+                  <p className="font-semibold">Rotas atribuídas</p>
+                  {assignmentsLoading ? <p className="text-muted-foreground">Verificando atribuições…</p> :
+                    assignmentsError ? <p className="text-danger">Não foi possível consultar as atribuições.</p> :
+                    linked.length ? <ul className="mt-2 space-y-1">
+                      {linked.map((name, index) => <li key={index + "-" + name} className="break-words text-xs leading-relaxed">{name}</li>)}
+                    </ul> : <p className="text-muted-foreground">Nenhuma</p>}
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => { setErrors({}); setForm({ ...v }); }}><Pencil className="h-4 w-4" />Editar</Button><Button size="sm" variant="outline" disabled={archiveBusy} onClick={() => toggleArchive(v.id, !!v.archivedAt)}>{v.archivedAt ? <><ArchiveRestore className="h-4 w-4" />Restaurar</> : <><Archive className="h-4 w-4" />Arquivar</>}</Button></div>
               </article>
