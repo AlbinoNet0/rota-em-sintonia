@@ -75,6 +75,10 @@ No build do GitHub Actions, os valores configurados em Actions variables/secrets
 
 
 
+## Distribuição aos colaboradores
+
+O passo a passo de assinatura, verificação de SHA-256, instalação, atualizações sem perda de dados e cadastro do desenvolvedor está em [DISTRIBUICAO_SEGURA.md](DISTRIBUICAO_SEGURA.md). Use esse guia antes de enviar o APK para qualquer dispositivo.
+
 ## APK de produção assinado (release)
 
 **O build debug é apenas para desenvolvimento.** Para entregar o APK aos colaboradores, use o workflow **Android release APK assinado**, que só pode ser executado manualmente na branch `main`.
