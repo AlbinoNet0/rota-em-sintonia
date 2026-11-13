@@ -287,6 +287,9 @@ function Reports() {
     id: person.id, label: person.name, detail: person.matricula,
   }));
   const suggestions = useMemo(() => {
+    // Não percorre o histórico inteiro até existir uma busca com significado.
+    const word = normalize(term);
+    if (word.length < 2) return [];
     const source: Choice[] = [
       ...collaboratorChoices.map((item) => ({ ...item, kind: "colaborador" as const })),
       ...groupChoices.map((item) => ({ ...item, kind: "grupo" as const, detail: "Rota principal" })),
@@ -298,8 +301,7 @@ function Reports() {
         .map((event) => ({ id: event.id, label: (event.category ?? "Ocorrência") + " · " + (event.note ?? "").slice(0, 90),
           detail: formatOperationalDateTime(event.createdAt), kind: "ocorrencia" as const })),
     ];
-    const word = normalize(term);
-    return word.length >= 2 ? source.filter((item) => normalize(item.label + " " + (item.detail ?? "")).includes(word)).slice(0, 8) : [];
+    return source.filter((item) => normalize(item.label + " " + (item.detail ?? "")).includes(word)).slice(0, 8);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term, historicRoutes, state.events, state.collaborators, unitChoices, groupChoices, subrouteChoices, today]);
   const chooseSuggestion = (item: Choice) => {
