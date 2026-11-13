@@ -52,7 +52,7 @@ jobs:
           ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
           ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --no-daemon lintRelease assembleRelease
       - name: Verificar assinatura do APK
         shell: bash
         run: |
@@ -62,11 +62,33 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           if [ -z "$APKSIGNER" ]; then echo "::error::apksigner não encontrado"; exit 1; fi
           "$APKSIGNER" verify --verbose --print-certs "$APK"
+      - name: Auditar pacote final e emitir SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          if [ ! -x "$AAPT" ]; then echo "::error::aapt não encontrado"; exit 1; fi
+          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/rota-apk-badging.txt"
+          cat "$RUNNER_TEMP/rota-apk-badging.txt" | grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:)' || true
+          grep -q "^package: name='br.com.lacmar.rotaemsintonia'" "$RUNNER_TEMP/rota-apk-badging.txt" || {
+            echo "::error::Identificador de app inesperado"; exit 1;
+          }
+          if grep -q 'application-debuggable' "$RUNNER_TEMP/rota-apk-badging.txt"; then
+            echo "::error::O APK de distribuição está debuggable"; exit 1;
+          fi
+          (cd app/build/outputs/apk/release && sha256sum app-release.apk > SHA256SUMS.txt)
+          echo "Certificado público de assinatura (fingerprint conferível pelo administrador):"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          cat app/build/outputs/apk/release/SHA256SUMS.txt
       - name: Publicar artefato de distribuição
         uses: actions/upload-artifact@v4
         with:
           name: rota-em-sintonia-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/apk/release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
       - name: Limpar chave temporária
