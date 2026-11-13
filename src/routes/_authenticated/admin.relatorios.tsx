@@ -203,11 +203,17 @@ function Reports() {
   }, [historicRoutes, groupId, subrouteById]);
   const unitChoices: Choice[] = useMemo(() => {
     const unique = new Map<string, Choice>();
-    for (const unit of structure?.units ?? []) unique.set(unit.id, { id: unit.id, label: unit.name, detail: unit.address });
+    const knownNames = new Set<string>();
+    for (const unit of structure?.units ?? []) {
+      unique.set(unit.id, { id: unit.id, label: unit.name, detail: unit.address });
+      knownNames.add(normalize(unit.name));
+    }
     for (const route of historicRoutes) for (const point of route.points) {
-      const key = "historico:" + normalize(point.name);
-      if (point.name.trim() && ![...unique.values()].some((item) => normalize(item.label) === normalize(point.name)))
-        unique.set(key, { id: key, label: point.name, detail: point.address || "Unidade do histórico" });
+      const name = normalize(point.name);
+      if (name && !knownNames.has(name)) {
+        knownNames.add(name);
+        unique.set("historico:" + name, { id: "historico:" + name, label: point.name, detail: point.address || "Unidade do histórico" });
+      }
     }
     return [...unique.values()].sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
   }, [historicRoutes, structure]);
@@ -220,17 +226,21 @@ function Reports() {
     if (route.points.some((point) => normalize(point.name) === name)) return true;
     return Boolean(route.subrouteId && stopsBySubroute.get(route.subrouteId)?.includes(id));
   };
-  const routeSearchText = (route: RouteData) => normalize([
+  const routeIdentityText = (route: RouteData) => [
     route.name, route.code, executionLabel(route), groupName(route), subrouteName(route),
     personName(route.collaboratorId), collaboratorById.get(route.collaboratorId ?? "")?.matricula ?? "",
     ...unitNames(route),
+  ].join(" ");
+  const routeSearchText = (route: RouteData) => normalize([
+    routeIdentityText(route),
     ...routeEvents(route.id).flatMap((event) => [event.category ?? "", event.note ?? ""]),
   ].join(" "));
   const eventSearchText = (event: OpEvent) => {
     const route = routeById.get(event.routeId);
+    // Uma ocorrência não deve aparecer só porque OUTRA ocorrência da mesma rota contém a palavra.
     return normalize([event.category ?? "", event.note ?? "", personName(event.collaboratorId),
       collaboratorById.get(event.collaboratorId ?? "")?.matricula ?? "",
-      route ? routeSearchText(route) : ""].join(" "));
+      route ? routeIdentityText(route) : ""].join(" "));
   };
   const matchesQuickRoute = (route: RouteData) => {
     if (!quick) return true;
