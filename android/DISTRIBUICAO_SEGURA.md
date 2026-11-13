@@ -60,6 +60,8 @@ Antes de liberar, teste instalação e atualização em um aparelho limpo, Andro
 3. O colaborador abre o arquivo. O Android pode solicitar autorização específica para instalar arquivos provenientes da fonte utilizada (navegador/gerenciador de arquivos). **Não peça para desligar o Play Protect** e nunca ignore um alerta de app malicioso/bloqueado; verifique o alerta e faça a correção ou contestação pelos canais oficiais.
 4. Confirme no aparelho o nome `Rota em Sintonia`, o pacote quando possível, as permissões solicitadas e a abertura da tela de login. A matrícula/senha são individuais e cadastradas em **Acessos** do painel administrativo; primeiro login precisa de conexão.
 
+**Samsung Galaxy:** em aparelhos com One UI 6.0 ou mais recente, o **Bloqueador automático** pode barrar arquivos externos mesmo quando o APK é legítimo e assinado. A solução recomendada para a empresa é distribuir por loja/MDM compatível, sem pedir aos colaboradores que desativem a proteção. Se aparecer `App bloqueado para proteger seu dispositivo`, identifique a origem exata do alerta (Play Protect, verificador de desenvolvedor ou Samsung) antes de tentar outra instalação.
+
 ## 5. Atualizações sem perda de dados
 
 - O pacote, certificado de assinatura e `versionCode` precisam permanecer coerentes; aumente `versionCode` a cada nova release.
