@@ -1,4 +1,5 @@
 import java.net.URI
+import java.util.Base64
 import groovy.json.JsonOutput
 
 plugins {
@@ -41,7 +42,7 @@ if (supabasePublishableKey.isBlank()) {
 // Qualquer chave embutida no APK pode ser extraída: NUNCA aceite uma chave secreta.
 val decodedLegacyKey = runCatching {
     val payload = supabasePublishableKey.split(".").getOrNull(1) ?: ""
-    String(java.util.Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)
+    String(Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)
 }.getOrDefault("")
 if (supabasePublishableKey.startsWith("sb_secret_", ignoreCase = true) ||
     supabasePublishableKey.contains("service_role", ignoreCase = true) ||
