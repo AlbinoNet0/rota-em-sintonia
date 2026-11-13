@@ -52,7 +52,7 @@ jobs:
           ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
           ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon lintRelease assembleRelease
+        run: ./gradlew --no-daemon lintRelease assembleRelease bundleRelease
       - name: Verificar assinatura do APK
         shell: bash
         run: |
@@ -89,6 +89,23 @@ jobs:
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/apk/release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Conferir pacote AAB para Google Play
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          test -s "$AAB"
+          jarsigner -verify "$AAB" | grep -F "jar verified."
+          (cd app/build/outputs/bundle/release && sha256sum app-release.aab > SHA256SUMS.txt)
+      - name: Publicar AAB opcional para Google Play
+        uses: actions/upload-artifact@v4
+        with:
+          name: rota-em-sintonia-play-aab
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/bundle/release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
       - name: Limpar chave temporária
