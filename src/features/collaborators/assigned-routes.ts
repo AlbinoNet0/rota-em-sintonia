@@ -63,3 +63,40 @@ export function assignedRouteNames(
 
   return [...labels.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
+
+/**
+ * Mantém a mesma regra de Colaboradores para Veículos: uma atribuição
+ * por sub-rota ativa, herdada da rota principal, sem repetir a cada dia.
+ * Rotas avulsas/programadas são agrupadas pela programação.
+ */
+export function assignedVehicleRouteNames(
+  vehicleId: string,
+  definitions: {
+    routeGroups: readonly (RouteGroupAssignment & { vehicle_id?: string | null })[];
+    subroutes: readonly SubrouteAssignment[];
+  },
+  executions: readonly Route[],
+): string[] {
+  const groups = new Map(
+    definitions.routeGroups
+      .filter((group) => group.active && !group.archived_at && group.vehicle_id === vehicleId)
+      .map((group) => [group.id, group]),
+  );
+  const labels = new Map<string, string>();
+
+  for (const subroute of definitions.subroutes) {
+    if (!subroute.active || subroute.archived_at) continue;
+    const group = groups.get(subroute.route_group_id);
+    if (!group) continue;
+    labels.set(`subroute:${subroute.id}`, `${group.name} · ${subroute.name}`);
+  }
+
+  for (const route of executions) {
+    if (route.vehicleId !== vehicleId || route.routeGroupId || route.subrouteId ||
+      !["atribuida", "em_andamento"].includes(route.status)) continue;
+    const key = `standalone:${route.scheduleId ?? route.id}`;
+    if (!labels.has(key)) labels.set(key, route.name);
+  }
+
+  return [...labels.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
