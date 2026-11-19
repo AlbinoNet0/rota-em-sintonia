@@ -3,6 +3,7 @@ import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { loadOperations } from "./operations.functions";
+import { createRateLimitedRefresh } from "./realtime-refresh";
 import type { OperationsData } from "./operations-mapping";
 
 export const OPERATIONS_KEY = ["operations"] as const;
@@ -16,7 +17,10 @@ export function useOperations() {
       queryKey: OPERATIONS_KEY,
       queryFn: () => fetchOps(),
       staleTime: 30_000,
-      refetchInterval: 60_000,
+      refetchInterval: 120_000,
+      refetchIntervalInBackground: false,
+      refetchOnWindowFocus: false,
+      retry: 1,
     }),
   );
   return {
@@ -31,23 +35,17 @@ export function useOperations() {
 export function useOperationsRealtime() {
   const queryClient = useQueryClient();
   useEffect(() => {
-    // A single route edit can update several tables in rapid succession.
-    // Coalesce Realtime notifications rather than refetching for each row.
-    let invalidationTimer: ReturnType<typeof setTimeout> | undefined;
-    const invalidate = () => {
-      if (invalidationTimer) clearTimeout(invalidationTimer);
-      invalidationTimer = setTimeout(() => {
-        invalidationTimer = undefined;
-        void queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
-      }, 250);
-    };
+    // Bursts of route updates must not cause overlapping refetch storms.
+    const refreshGate = createRateLimitedRefresh(() => {
+      void queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+    });
     const channel = supabase.channel("admin-operations");
     for (const table of ["route_events", "routes", "route_changes"]) {
-      channel.on("postgres_changes", { event: "*", schema: "public", table }, invalidate);
+      channel.on("postgres_changes", { event: "*", schema: "public", table }, () => refreshGate.notify());
     }
     channel.subscribe();
     return () => {
-      if (invalidationTimer) clearTimeout(invalidationTimer);
+      refreshGate.dispose();
       void supabase.removeChannel(channel);
     };
   }, [queryClient]);
