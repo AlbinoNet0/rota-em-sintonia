@@ -58,3 +58,34 @@ Comparar deltas de UPDATE e chamadas entre duas medições. Confirmar manualment
   `SELECT cron.unschedule('rota-em-sintonia-materialize-14d');`
 - Não executar um rollback que reintroduza o UPDATE incondicional. Se necessário, restaurar função a partir de backup revisado, com análise do impacto.
 - Validar saldo e disponibilidade do Lovable Cloud separadamente: créditos do assistente não comprovam suspensão do backend.
+
+## Falha de integridade reproduzida e corrigida (19/11, complemento)
+
+Durante o teste de execução real da função, foi reproduzido o erro PostgreSQL
+`23514 routes_schedule_occurrence_fields_check`: um modelo de sub-rota
+ativo e atribuído tinha a primeira parada sem horário de saída. Isso gerava
+`scheduled_at = NULL` e falhava toda a materialização. Como a aplicação
+anterior chamava a rotina ao abrir o painel, o problema também interrompia
+a abertura do dashboard mesmo depois de autenticar.
+
+Foram identificados **cinco modelos ativos com horários obrigatórios
+incompletos**, sendo um sem horário de saída na primeira parada. Esses
+modelos **não são apagados, desativados nem alterados automaticamente**.
+
+A migração complementar
+`drizzle/migrations/0017_skip_incomplete_subroute_templates.sql`
+filtra somente templates que tenham pelo menos duas paradas e horários
+obrigatórios consistentes. Os demais continuam editáveis no painel e só
+gerarão ocorrências quando forem completados.
+
+Validação executada no PostgreSQL:
+- A função `_materialize_route_subroute_occurrences(14)` terminou sem erro e
+  processou 332 datas de ocorrência elegíveis.
+- Foram geradas 58 novas ocorrências futuras (406 → 464 rotas, com 4.112 →
+  4.540 pontos), sem exclusões.
+- Segunda chamada consecutiva: **0 novas rotas, 0 novos pontos e 0 UPDATEs**
+  adicionais em `routes`, segundo `pg_stat_user_tables`.
+- Job diário ativo e guard `IS DISTINCT FROM` preservado.
+
+Operadores devem concluir horários de saída, chegada e paradas intermediárias
+dos modelos pendentes antes de esperar sua materialização automática.
