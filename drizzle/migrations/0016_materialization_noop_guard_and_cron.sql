@@ -102,7 +102,7 @@ BEGIN
     END LOOP;
   END LOOP;
   RETURN created_count;
-END $function$
+END $function$;
 
 -- Scheduled under postgres, not as an end-user JWT. Both helper functions
 -- were already restricted to postgres/service_role in this database.
