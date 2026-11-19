@@ -63,8 +63,6 @@ export const loadSubrouteAdminData = createServerFn({ method: "GET" })
   .middleware([requireAdministrator])
   .handler(async ({ context }) => {
     setResponseHeader("Cache-Control", "no-store");
-    const materialized = await context.supabase.rpc("admin_materialize_route_occurrences");
-    if (materialized.error) throw new Error("INTERNAL: Não foi possível preparar as execuções de sub-rotas.");
     const [units, groups, subroutes, stops, collaborators, vehicles] = await Promise.all([
       context.supabase.from("units").select("id,name,address,lat,lng,active,updated_at").order("name"),
       context.supabase.from("route_groups").select("id,code,name,collaborator_id,vehicle_id,active,archived_at,version").is("archived_at", null).order("code"),
@@ -129,7 +127,10 @@ export const saveSubroute = createServerFn({ method: "POST" })
       _stops: data.stops,
     });
     if (error) return { ok: false as const, message: error.message.includes("paradas_subrota_invalidas") ? "Revise as unidades e os horários da sequência." : "Não foi possível salvar a sub-rota." };
-    return { ok: true as const, subroute: result as { id: string } };
+    // Rebuild the 14-day horizon only after an actual administrative write.
+    const refresh = await context.supabase.rpc("admin_materialize_route_occurrences");
+    if (refresh.error) console.error("Could not refresh route occurrences", { code: refresh.error.code });
+    return { ok: true as const, subroute: result as { id: string }, materializationPending: Boolean(refresh.error) };
   });
 
 export const assignRouteGroup = createServerFn({ method: "POST" })
@@ -142,7 +143,10 @@ export const assignRouteGroup = createServerFn({ method: "POST" })
       _vehicle_id: data.vehicleId as string,
     });
     if (error) return { ok: false as const, message: "Não foi possível atualizar a atribuição da rota." };
-    return { ok: true as const };
+    // Rebuild the 14-day horizon only after an actual administrative write.
+    const refresh = await context.supabase.rpc("admin_materialize_route_occurrences");
+    if (refresh.error) console.error("Could not refresh route occurrences", { code: refresh.error.code });
+    return { ok: true as const, materializationPending: Boolean(refresh.error) };
   });
 
 export const assignSubroute = createServerFn({ method: "POST" })
@@ -154,5 +158,8 @@ export const assignSubroute = createServerFn({ method: "POST" })
       _collaborator_id: data.collaboratorId as string,
     });
     if (error) return { ok: false as const, message: "Não foi possível atualizar a atribuição individual da sub-rota." };
-    return { ok: true as const };
+    // Rebuild the 14-day horizon only after an actual administrative write.
+    const refresh = await context.supabase.rpc("admin_materialize_route_occurrences");
+    if (refresh.error) console.error("Could not refresh route occurrences", { code: refresh.error.code });
+    return { ok: true as const, materializationPending: Boolean(refresh.error) };
   });

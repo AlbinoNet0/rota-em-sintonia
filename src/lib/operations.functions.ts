@@ -80,8 +80,6 @@ export const loadOperations = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     setResponseHeader("Cache-Control", "no-store");
     const s = context.supabase;
-    const materialized = await s.rpc("admin_materialize_route_occurrences");
-    if (materialized.error) throw new Error("INTERNAL: Não foi possível preparar as próximas execuções periódicas.");
     const [c, v, r, p, e, ch, schedules, subrouteDefs] = await Promise.all([
       s.from("collaborators").select("id,name,matricula,phone,status").order("name"),
       s.from("vehicles").select("id,plate,model,capacity,status,archived_at").order("plate"),
@@ -222,7 +220,12 @@ export const saveRouteSchedule = createServerFn({ method: "POST" })
       _scheduled_time: data.scheduledTime,
     });
     if (error) return { ok: false as const, message: operationErrorMessage(error.message) };
-    return { ok: true as const };
+    // Scheduling is a write concern; never materialize while fetching a dashboard.
+    const refresh = await context.supabase.rpc("admin_materialize_route_occurrences");
+    if (refresh.error) {
+      console.error("Could not refresh scheduled route occurrences", { code: refresh.error.code });
+    }
+    return { ok: true as const, materializationPending: Boolean(refresh.error) };
   });
 
 export const assignRoute = createServerFn({ method: "POST" })
