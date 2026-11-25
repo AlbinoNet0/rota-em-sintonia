@@ -1,0 +1,40 @@
+name: Regressao PostgreSQL isolada
+
+on:
+  pull_request:
+    paths: ["drizzle/**", "tests/sql/**", ".github/workflows/postgres-regression.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rpc-regression:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: rota_regression
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rota_regression"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: test-only
+      PGDATABASE: rota_regression
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fixture sintetica
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/mobile_stabilization_fixture.sql
+      - name: Aplicar migracao somente na instancia descartavel
+        run: psql -v ON_ERROR_STOP=1 -f drizzle/migrations/0018_mobile_operational_stabilization.sql
+      - name: Validar RPCs
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/mobile_stabilization_regression.sql

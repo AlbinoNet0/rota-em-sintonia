@@ -5,7 +5,7 @@
 - Geofence: chegada/saída e início de sub-rota na origem; distância Haversine <=50 m e precisão informada <=50 m, sem ampliar o raio pela margem de erro. Não é prova contra GPS falsificado. A finalização não exige nova visita se destino já confirmado.
 - Oito horas limitam amostras GPS, não a jornada operacional. Amostra coletada legitimamente offline dentro da janela pode chegar após finalização. Horário da finalização vem do evento, não do recebimento. Não recalcular histórico.
 - Sincronização: mutex da instância compartilhada, renovação 401 uma vez, retry para rede/408/429/5xx, fila preservada; sem retry automático TLS. Reautenticação após falha definitiva.
-- Coordenadas coincidentes: LACMAR (unidade Olho d’Água dentro do Natus Lumine) e NATUS LUMINE (hospital), ambos Av. dos Holandeses 69. Cadastros distintos pelo endereço/descrição; preservar ambos até confirmação operacional de duplicidade.
+- Coordenadas coincidentes: LACMAR (unidade Olho d’Água dentro do Natus Lumine) e NATUS LUMINE (hospital), ambos Av. dos Holandeses 69. CNES/DATASUS confirma estabelecimentos distintos: [LACMAR Olho d’Água (4000781)](https://cnes2.datasus.gov.br/Mod_Conjunto.asp?VCo_Unidade=2111304000781) e [Natus Lumine Maternidade e Hospital (9170111)](https://cnes2.datasus.gov.br/Mod_Conjunto.asp?VCo_Unidade=2111309170111), ambos no nº 69. Preservar ambos; validar o ponto físico de coleta em campo.
 
 ## Validação antes do deploy
 
