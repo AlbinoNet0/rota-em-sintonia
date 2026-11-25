@@ -38,3 +38,15 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f drizzle/migrations/0018_mobile_operational_stabilization.sql
       - name: Validar RPCs
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/mobile_stabilization_regression.sql
+      - name: Testar backup e restauracao de dados sinteticos
+        run: |
+          set -eu
+          container='${{ job.services.postgres.id }}'
+          docker exec "$container" pg_dump -U postgres -d rota_regression -Fc -f /tmp/regression.dump
+          docker exec "$container" createdb -U postgres rota_restore
+          docker exec "$container" pg_restore -U postgres --exit-on-error -d rota_restore /tmp/regression.dump
+          signature="SELECT count(*)::text || ':' || md5(pg_get_functiondef('public.mobile_push_events(jsonb)'::regprocedure)) || ':' || md5(pg_get_functiondef('public.mobile_pull(timestamptz)'::regprocedure)) FROM public.routes"
+          before=$(docker exec "$container" psql -U postgres -d rota_regression -At -c "$signature")
+          after=$(docker exec "$container" psql -U postgres -d rota_restore -At -c "$signature")
+          test "$before" = "$after"
+          echo "PASS: synthetic backup restored in separate database; route count and RPC definitions match"

@@ -16,4 +16,4 @@
 5. Antes da migração, guardar pg_get_functiondef das duas RPCs, ownership/grants e backup; rollback revisado em docs/rollback. Não voltar a uma função vulnerável sem decisão explícita. Não publicar sem aprovação.
 
 ## Limites
-Não há evidência de backup restaurável nem teste físico, release assinado ou teste de carga. Não afirmar homologação até as evidências existirem. A migração não foi aplicada em produção.
+O workflow PostgreSQL também exercita pg_dump/pg_restore em bases sintéticas separadas; isso não valida backup da produção. Não há evidência de backup real restaurável nem teste físico, release assinado ou teste de carga. Não afirmar homologação até as evidências existirem. A migração não foi aplicada em produção.
