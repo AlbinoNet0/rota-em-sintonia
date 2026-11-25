@@ -4,8 +4,8 @@ import { LocationMapPicker } from "@/components/location-map-picker";
 import { loadGoogleMaps } from "@/lib/google-maps-loader";
 import { validCoordinates, type Coordinates } from "@/lib/google-map-values";
 
-const apiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() ?? "";
-const mapId = (import.meta.env.VITE_GOOGLE_MAPS_MAP_ID as string | undefined)?.trim();
+const apiKey = (import.meta.env["VITE_GOOGLE_MAPS_API_KEY"] as string | undefined)?.trim() ?? "";
+const mapId = (import.meta.env["VITE_GOOGLE_MAPS_MAP_ID"] as string | undefined)?.trim();
 const initialCenter: Coordinates = { lat: -2.55, lng: -44.29 };
 
 type GoogleMap = {
