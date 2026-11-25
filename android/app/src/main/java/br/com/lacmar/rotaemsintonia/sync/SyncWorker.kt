@@ -14,6 +14,8 @@ import androidx.work.WorkerParameters
 import br.com.lacmar.rotaemsintonia.RotaApplication
 import br.com.lacmar.rotaemsintonia.data.BackendException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import br.com.lacmar.rotaemsintonia.data.isRetryableSyncFailure
 
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -21,8 +23,12 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         return try {
             app.graph.repository.syncNow()
             Result.success()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: BackendException) {
+            if (isRetryableSyncFailure(error)) Result.retry() else Result.failure()
         } catch (error: Exception) {
-            if (error is BackendException && error.statusCode in 400..499) Result.failure() else Result.retry()
+            Result.retry()
         }
     }
 }

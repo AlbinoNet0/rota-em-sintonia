@@ -948,6 +948,11 @@ private fun eventRejectionLabel(reason: String): String = when (reason) {
     "data_antes_da_chegada" -> "o horário da saída veio antes da chegada"
     "localizacao_obrigatoria" -> "a localização da marcação não foi recebida"
     "localizacao_invalida" -> "a localização recebida está fora do padrão"
+    "fora_da_area", "gps_impreciso", "ponto_sem_coordenadas" -> br.com.lacmar.rotaemsintonia.data.geofenceMessage(reason)
+    "data_antes_do_inicio" -> "o registro veio antes do início da rota"
+    "data_antes_do_ultimo_evento" -> "a finalização veio antes de outro registro"
+    "limite_rastreamento" -> "a posição ultrapassa as oito horas de rastreamento"
+    "data_apos_finalizacao" -> "a posição foi coletada após o fim da rota"
     "unidades_pendentes" -> "registre a chegada e a saída de todas as unidades"
     "rota_nao_atribuida" -> "a rota não está mais atribuída a esta conta"
     "rota_encerrada" -> "a rota já foi encerrada"
@@ -962,6 +967,7 @@ private fun Throwable.toFriendlyMessage(fallback: String): String {
     val code = backendError.diagnosticCode
 
     return when {
+        code in setOf("fora_da_area", "gps_impreciso", "ponto_sem_coordenadas", "localizacao_invalida", "localizacao_obrigatoria") -> br.com.lacmar.rotaemsintonia.data.geofenceMessage(code)
         code == "AUTH_MATRICULA_FORMATO_INVALIDO" ->
             "Confira a matrícula. Use OP seguido de hífen e quatro números, por exemplo OP-1000."
         code == "AUTH_SENHA_VAZIA" ->

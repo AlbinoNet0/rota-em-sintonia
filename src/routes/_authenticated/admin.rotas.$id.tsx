@@ -31,8 +31,6 @@ function Detail() {
   const [trackEvents, setTrackEvents] = useState<OpEvent[]>([]);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackError, setTrackError] = useState("");
-  if (!route && loading) return <p className="text-sm text-muted-foreground">Carregando rota…</p>;
-  if (!route) return <><Button asChild variant="ghost"><Link to="/admin/rotas"><ArrowLeft />Voltar às rotas</Link></Button><EmptyState title="Rota não encontrada" /></>;
   const events = state.events.filter(
     (e) => e.routeId === id && (e.sync === "enviado" || e.sync === "confirmado"),
   );
@@ -75,6 +73,9 @@ function Detail() {
       current = false;
     };
   }, [id, route?.status, route?.startedAt, route?.finishedAt, loadTrackCall]);
+
+  if (!route && loading) return <p className="text-sm text-muted-foreground">Carregando rota…</p>;
+  if (!route) return <><Button asChild variant="ghost"><Link to="/admin/rotas"><ArrowLeft />Voltar às rotas</Link></Button><EmptyState title="Rota não encontrada" /></>;
 
   return <>
     <Button asChild variant="link" className="mb-4 px-0"><Link to="/admin/rotas"><ArrowLeft />Rotas e atribuições</Link></Button>
