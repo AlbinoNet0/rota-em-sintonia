@@ -13,7 +13,11 @@ import { fmtDateTime, fmtDuration } from "@/lib/store";
 import { useOperations } from "@/lib/use-operations";
 import { overviewIndicators } from "@/features/dashboard/overview-indicators";
 import { splitDashboardMotherRoutes } from "@/features/dashboard/dashboard-routes";
-import { isEventFromDay, isRouteFromDay, formatOperationalDay } from "@/features/dashboard/operational-day";
+import {
+  isEventFromDay,
+  isRouteFromDay,
+  formatOperationalDay,
+} from "@/features/dashboard/operational-day";
 import { useOperationalToday } from "@/features/dashboard/use-operational-today";
 import { PageHeader } from "@/components/admin-ui";
 import { RoutePill, SyncPill } from "@/components/status";
@@ -43,7 +47,8 @@ const typeLabel = {
   finalizacao: "Finalização",
 } as const;
 
-const surface = "rounded-xl border-2 border-foreground/40 bg-card shadow-[0_4px_14px_rgba(0,0,0,0.06)]";
+const surface =
+  "rounded-xl border-2 border-foreground/40 bg-card shadow-[0_4px_14px_rgba(0,0,0,0.06)]";
 
 function Overview() {
   const motherData = Route.useLoaderData();
@@ -61,18 +66,32 @@ function Overview() {
     events: todayEvents,
     changes: todayChanges,
   });
-  const grouped = splitDashboardMotherRoutes(todayRoutes, motherData.routeGroups, motherData.subroutes);
+  const grouped = splitDashboardMotherRoutes(
+    todayRoutes,
+    motherData.routeGroups,
+    motherData.subroutes,
+  );
   const active = grouped.active.filter((route) => route.memberRouteIds.length > 0);
-  const completedToday = todayRoutes.filter((route) => route.status === "finalizada" || route.status === "incompleta");
-  const known = todayEvents.filter((event) => event.sync === "enviado" || event.sync === "confirmado");
-  const parentForEvent = (routeId: string) => routes.find((item) => item.id === routeId)?.routeGroupId ?? routeId;
+  const completedToday = todayRoutes.filter(
+    (route) => route.status === "finalizada" || route.status === "incompleta",
+  );
+  const known = todayEvents.filter(
+    (event) => event.sync === "enviado" || event.sync === "confirmado",
+  );
+  const parentForEvent = (routeId: string) =>
+    routes.find((item) => item.id === routeId)?.routeGroupId ?? routeId;
   const pendingMotherCount = new Set([
-    ...known.filter((event) => event.sync === "enviado").map((event) => parentForEvent(event.routeId)),
-    ...todayChanges.filter((change) => ["criada", "transmitida", "recebida"].includes(change.status))
+    ...known
+      .filter((event) => event.sync === "enviado")
+      .map((event) => parentForEvent(event.routeId)),
+    ...todayChanges
+      .filter((change) => ["criada", "transmitida", "recebida"].includes(change.status))
       .map((change) => parentForEvent(change.routeId)),
   ]).size;
   const recent = [...known].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8);
-  const collaboratorById = new Map(collaborators.map((collaborator) => [collaborator.id, collaborator]));
+  const collaboratorById = new Map(
+    collaborators.map((collaborator) => [collaborator.id, collaborator]),
+  );
   const vehicleById = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
 
   const summary = [
@@ -124,7 +143,9 @@ function Overview() {
                 <item.icon className={"h-4 w-4 shrink-0 " + item.accent} aria-hidden />
                 {item.label}
               </dt>
-              <dd className="mt-2 font-display text-3xl font-bold tabular-nums leading-none">{item.value}</dd>
+              <dd className="mt-2 font-display text-3xl font-bold tabular-nums leading-none">
+                {item.value}
+              </dd>
             </div>
           ))}
         </dl>
@@ -137,7 +158,8 @@ function Overview() {
               Rotas de hoje
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {active.length} rota{active.length === 1 ? "" : "s"} com execução prevista ou em andamento hoje
+              {active.length} rota{active.length === 1 ? "" : "s"} com execução prevista ou em
+              andamento hoje
             </p>
           </div>
           <Link
@@ -149,19 +171,28 @@ function Overview() {
         </div>
 
         {active.length === 0 ? (
-          <div className={surface + " p-6 text-sm text-muted-foreground"}>Nenhuma rota aberta para hoje.</div>
+          <div className={surface + " p-6 text-sm text-muted-foreground"}>
+            Nenhuma rota aberta para hoje.
+          </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {active.map((route) => {
-              const collaborator = route.collaboratorId ? collaboratorById.get(route.collaboratorId) : undefined;
+              const collaborator = route.collaboratorId
+                ? collaboratorById.get(route.collaboratorId)
+                : undefined;
               const vehicle = route.vehicleId ? vehicleById.get(route.vehicleId) : undefined;
-              const markers = known.filter((event) => route.memberRouteIds.includes(event.routeId) && event.type === "marcador").length;
+              const markers = known.filter(
+                (event) =>
+                  route.memberRouteIds.includes(event.routeId) && event.type === "marcador",
+              ).length;
 
               return (
                 <article key={route.id} className={surface + " flex min-w-0 flex-col p-5"}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{route.isMotherGroup ? "Rota-mãe" : "Rota"}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        {route.isMotherGroup ? "Rota-mãe" : "Rota"}
+                      </p>
                       <h3 className="mt-1 text-lg font-bold text-foreground">{route.name}</h3>
                       <p className="mt-0.5 text-sm font-semibold text-primary">{route.code}</p>
                     </div>
@@ -170,12 +201,20 @@ function Overview() {
 
                   <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-foreground/20 pt-4">
                     <div className="min-w-0">
-                      <dt className="text-xs text-muted-foreground">{route.isMotherGroup ? "Sub-rotas" : "ID da rota"}</dt>
-                      <dd className="mt-1 text-sm font-semibold tabular-nums">{route.isMotherGroup ? route.subrouteCount : formatRouteDisplayNumber(route.displayNumber)}</dd>
+                      <dt className="text-xs text-muted-foreground">
+                        {route.isMotherGroup ? "Sub-rotas" : "ID da rota"}
+                      </dt>
+                      <dd className="mt-1 text-sm font-semibold tabular-nums">
+                        {route.isMotherGroup
+                          ? route.subrouteCount
+                          : formatRouteDisplayNumber(route.displayNumber)}
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-xs text-muted-foreground">Número de pontos</dt>
-                      <dd className="mt-1 text-sm font-semibold tabular-nums">{route.points.length}</dd>
+                      <dd className="mt-1 text-sm font-semibold tabular-nums">
+                        {route.points.length}
+                      </dd>
                     </div>
                     <div className="min-w-0">
                       <dt className="text-xs text-muted-foreground">Colaborador</dt>
@@ -189,7 +228,9 @@ function Overview() {
                         {vehicle ? (
                           <>
                             <span className="block">{vehicle.plate}</span>
-                            <span className="block text-xs font-normal text-muted-foreground">{vehicle.model}</span>
+                            <span className="block text-xs font-normal text-muted-foreground">
+                              {vehicle.model}
+                            </span>
                           </>
                         ) : (
                           "Não atribuído"
@@ -204,11 +245,18 @@ function Overview() {
                       {markers} de {route.points.length} marcadores recebidos
                     </span>
                     {route.isMotherGroup ? (
-                      <Link to="/admin/roteiros" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
+                      <Link
+                        to="/admin/roteiros"
+                        className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                      >
                         Ver detalhes <ArrowRight className="h-4 w-4" aria-hidden />
                       </Link>
                     ) : (
-                      <Link to="/admin/rotas/$id" params={{ id: route.id }} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
+                      <Link
+                        to="/admin/rotas/$id"
+                        params={{ id: route.id }}
+                        className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                      >
                         Ver detalhes <ArrowRight className="h-4 w-4" aria-hidden />
                       </Link>
                     )}
@@ -222,16 +270,27 @@ function Overview() {
 
       {completedToday.length > 0 && (
         <section aria-labelledby="encerradas-hoje" className="mt-9">
-          <h2 id="encerradas-hoje" className="mb-3 text-lg font-bold">Execuções encerradas hoje</h2>
+          <h2 id="encerradas-hoje" className="mb-3 text-lg font-bold">
+            Execuções encerradas hoje
+          </h2>
           <div className={surface + " divide-y divide-foreground/10 px-4"}>
             {completedToday.map((route) => (
-              <div key={route.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div
+                key={route.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3"
+              >
                 <div className="min-w-0">
-                  <Link to="/admin/rotas/$id" params={{ id: route.id }} className="text-sm font-semibold text-primary hover:underline">
+                  <Link
+                    to="/admin/rotas/$id"
+                    params={{ id: route.id }}
+                    className="text-sm font-semibold text-primary hover:underline"
+                  >
                     {route.code} · {route.name}
                   </Link>
                   <p className="text-xs text-muted-foreground">
-                    {route.startedAt && route.finishedAt ? fmtDuration(route.startedAt, route.finishedAt) : "Sem tempo de execução concluído"}
+                    {route.startedAt && route.finishedAt
+                      ? fmtDuration(route.startedAt, route.finishedAt)
+                      : "Sem tempo de execução concluído"}
                   </p>
                 </div>
                 <RoutePill s={route.status} />
@@ -247,7 +306,10 @@ function Overview() {
             <Activity className="h-5 w-5" aria-hidden />
             Atividades de hoje
           </h2>
-          <Link to="/admin/relatorios" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+          <Link
+            to="/admin/relatorios"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+          >
             Histórico em Relatórios <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>
@@ -258,14 +320,24 @@ function Overview() {
             {recent.map((event) => {
               const route = routes.find((item) => item.id === event.routeId);
               return (
-                <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
+                <li
+                  key={event.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
+                >
                   <span className="min-w-0 text-muted-foreground">
-                    <span className="font-semibold text-foreground">{typeLabel[event.type as keyof typeof typeLabel] ?? event.type}</span>
+                    <span className="font-semibold text-foreground">
+                      {typeLabel[event.type as keyof typeof typeLabel] ?? event.type}
+                    </span>
                     {" · "}
-                    {motherData.routeGroups.find((group) => group.id === route?.routeGroupId)?.code ?? route?.code ?? "Rota indisponível"}
+                    {motherData.routeGroups.find((group) => group.id === route?.routeGroupId)
+                      ?.code ??
+                      route?.code ??
+                      "Rota indisponível"}
                     {" · "}
                     {fmtDateTime(event.createdAt)}
-                    {event.type === "ocorrencia" && event.note && <span className="mt-1 block text-foreground">{event.note}</span>}
+                    {event.type === "ocorrencia" && event.note && (
+                      <span className="mt-1 block text-foreground">{event.note}</span>
+                    )}
                   </span>
                   <SyncPill s={event.sync} />
                 </li>
@@ -274,7 +346,9 @@ function Overview() {
           </ul>
         )}
         <p className="mt-4 border-t border-foreground/20 pt-3 text-xs text-muted-foreground">
-          À meia-noite, este resumo passa a mostrar somente o novo dia. Ocorrências e execuções anteriores permanecem disponíveis em Relatórios. Eventos offline aparecem quando o servidor os recebe.
+          À meia-noite, este resumo passa a mostrar somente o novo dia. Ocorrências e execuções
+          anteriores permanecem disponíveis em Relatórios. Eventos offline aparecem quando o
+          servidor os recebe.
         </p>
       </section>
     </>

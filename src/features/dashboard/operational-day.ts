@@ -25,7 +25,9 @@ export function operationalToday(now: Date = new Date()): string {
 }
 
 /** O dia agendado prevalece; uma rota avulsa usa o início/fim registrado. */
-export function routeOperationalDay(route: Pick<Route, "scheduledFor" | "startedAt" | "finishedAt">): string | null {
+export function routeOperationalDay(
+  route: Pick<Route, "scheduledFor" | "startedAt" | "finishedAt">,
+): string | null {
   return route.scheduledFor ?? operationalDate(route.startedAt ?? route.finishedAt);
 }
 

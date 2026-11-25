@@ -52,10 +52,13 @@ export function assignedRouteNames(
   // Mantém as rotas avulsas e as programações antigas, também sem duplicar
   // suas execuções por dia. Sub-rotas atuais vêm das definições acima.
   for (const route of executions) {
-    if (route.collaboratorId !== collaboratorId ||
-      route.subrouteId || route.routeGroupId ||
+    if (
+      route.collaboratorId !== collaboratorId ||
+      route.subrouteId ||
+      route.routeGroupId ||
       !["atribuida", "em_andamento"].includes(route.status)
-    ) continue;
+    )
+      continue;
 
     const key = `standalone:${route.scheduleId ?? route.id}`;
     if (!labels.has(key)) labels.set(key, route.name);
@@ -92,8 +95,13 @@ export function assignedVehicleRouteNames(
   }
 
   for (const route of executions) {
-    if (route.vehicleId !== vehicleId || route.routeGroupId || route.subrouteId ||
-      !["atribuida", "em_andamento"].includes(route.status)) continue;
+    if (
+      route.vehicleId !== vehicleId ||
+      route.routeGroupId ||
+      route.subrouteId ||
+      !["atribuida", "em_andamento"].includes(route.status)
+    )
+      continue;
     const key = `standalone:${route.scheduleId ?? route.id}`;
     if (!labels.has(key)) labels.set(key, route.name);
   }

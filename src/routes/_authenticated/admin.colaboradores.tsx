@@ -2,16 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  Plus,
-  Search,
-  Pencil,
-  Power,
-  Trash2,
-  CheckCircle2,
-  Ban,
-  KeyRound,
-} from "lucide-react";
+import { Plus, Search, Pencil, Power, Trash2, CheckCircle2, Ban, KeyRound } from "lucide-react";
 import {
   listCollaborators,
   loadCollaboratorAssignments,
@@ -22,7 +13,11 @@ import { toast } from "sonner";
 import { formatPhone, isValidPhone } from "@/lib/registration-rules";
 import type { Collaborator, CollabStatus } from "@/lib/store";
 import { OPERATIONS_KEY, useOperations } from "@/lib/use-operations";
-import { ADMIN_COLLABORATORS_QUERY_KEY, COLLABORATOR_ASSIGNMENTS_QUERY_KEY, SUBROUTE_ADMIN_QUERY_KEY } from "@/lib/admin-queries";
+import {
+  ADMIN_COLLABORATORS_QUERY_KEY,
+  COLLABORATOR_ASSIGNMENTS_QUERY_KEY,
+  SUBROUTE_ADMIN_QUERY_KEY,
+} from "@/lib/admin-queries";
 import { assignedRouteNames } from "@/features/collaborators/assigned-routes";
 import { PageHeader, Field, inputCls } from "@/components/admin-ui";
 import { Pill, EmptyState } from "@/components/status";
@@ -50,12 +45,13 @@ export const Route = createFileRoute("/_authenticated/admin/colaboradores")({
       { property: "og:description", content: "Cadastro e situação dos colaboradores." },
     ],
   }),
-  loader: ({ context }) => context.queryClient.fetchQuery({
-    queryKey: COLLABORATOR_ASSIGNMENTS_QUERY_KEY,
-    queryFn: () => loadCollaboratorAssignments(),
-    staleTime: 15_000,
-    retry: 1,
-  }),
+  loader: ({ context }) =>
+    context.queryClient.fetchQuery({
+      queryKey: COLLABORATOR_ASSIGNMENTS_QUERY_KEY,
+      queryFn: () => loadCollaboratorAssignments(),
+      staleTime: 15_000,
+      retry: 1,
+    }),
   component: Page,
 });
 
@@ -67,7 +63,9 @@ function Page() {
   const actionLock = useRef(false);
   const { data: operations, loading: operationsLoading } = useOperations();
   const [collaborators, setCollaborators] = useState<Collaborator[]>(operations.collaborators);
-  const [mobileAccessByCollaborator, setMobileAccessByCollaborator] = useState<Record<string, boolean>>({});
+  const [mobileAccessByCollaborator, setMobileAccessByCollaborator] = useState<
+    Record<string, boolean>
+  >({});
   const [mobileAccessLoaded, setMobileAccessLoaded] = useState(false);
   const [mobileAccessLoadFailed, setMobileAccessLoadFailed] = useState(false);
   useEffect(() => {
@@ -93,12 +91,13 @@ function Page() {
 
   useEffect(() => {
     let active = true;
-    queryClient.fetchQuery({
-      queryKey: ADMIN_COLLABORATORS_QUERY_KEY,
-      queryFn: () => read(),
-      staleTime: 30_000,
-      retry: 1,
-    })
+    queryClient
+      .fetchQuery({
+        queryKey: ADMIN_COLLABORATORS_QUERY_KEY,
+        queryFn: () => read(),
+        staleTime: 30_000,
+        retry: 1,
+      })
       .then((rows) => {
         if (!active) return;
         setCollaborators(rows);
@@ -137,7 +136,8 @@ function Page() {
         return;
       }
       await reload();
-      if ("accessProvisioned" in result && result.accessProvisioned === false) toast.error((result as { message: string }).message);
+      if ("accessProvisioned" in result && result.accessProvisioned === false)
+        toast.error((result as { message: string }).message);
       else toast.success(result.message);
     } catch {
       toast.error("Não foi possível alterar a situação. Tente novamente.");
@@ -158,12 +158,13 @@ function Page() {
       (c.name + c.matricula).toLowerCase().includes(q.toLowerCase()),
   );
   const routeNamesByCollaborator = useMemo(
-    () => new Map(
-      collaborators.map((collaborator) => [
-        collaborator.id,
-        assignedRouteNames(collaborator.id, definitions, operations.routes),
-      ]),
-    ),
+    () =>
+      new Map(
+        collaborators.map((collaborator) => [
+          collaborator.id,
+          assignedRouteNames(collaborator.id, definitions, operations.routes),
+        ]),
+      ),
     [collaborators, definitions, operations.routes],
   );
 
@@ -190,7 +191,8 @@ function Page() {
         toast.error(result.message);
         return;
       }
-      if ("accessProvisioned" in result && result.accessProvisioned === false) toast.error((result as { message: string }).message);
+      if ("accessProvisioned" in result && result.accessProvisioned === false)
+        toast.error((result as { message: string }).message);
       else toast.success(result.message);
       setForm(null);
       try {
@@ -232,7 +234,9 @@ function Page() {
       />
 
       <p className="mb-4 text-sm text-muted-foreground">
-        A matrícula é gerada automaticamente no padrão OP-WXYZ (W de 1 a 9). Gere ou reponha o acesso do APK na página Acessos. O aplicativo lista somente as rotas atribuídas ao colaborador e sincroniza os eventos pelo banco compartilhado.
+        A matrícula é gerada automaticamente no padrão OP-WXYZ (W de 1 a 9). Gere ou reponha o
+        acesso do APK na página Acessos. O aplicativo lista somente as rotas atribuídas ao
+        colaborador e sincroniza os eventos pelo banco compartilhado.
       </p>
 
       <div className="card-surface p-4">
@@ -268,7 +272,9 @@ function Page() {
           </select>
         </div>
         {list.length === 0 && operationsLoading ? (
-          <p role="status" className="py-8 text-center text-sm text-muted-foreground">Carregando colaboradores…</p>
+          <p role="status" className="py-8 text-center text-sm text-muted-foreground">
+            Carregando colaboradores…
+          </p>
         ) : list.length === 0 ? (
           <EmptyState title="Nenhum colaborador encontrado" text="Ajuste a busca ou o filtro." />
         ) : (
@@ -307,22 +313,31 @@ function Page() {
                     </td>
                     <td className="pr-3">
                       {c.status !== "ativo" ? (
-                        <Pill tone="muted" icon={Ban}>Bloqueado</Pill>
+                        <Pill tone="muted" icon={Ban}>
+                          Bloqueado
+                        </Pill>
                       ) : mobileAccessLoadFailed ? (
                         <span className="text-muted-foreground">Indisponível</span>
                       ) : !mobileAccessLoaded ? (
                         <span className="text-muted-foreground">Verificando…</span>
                       ) : mobileAccessByCollaborator[c.id] ? (
-                        <Pill tone="success" icon={CheckCircle2}>Pronto</Pill>
+                        <Pill tone="success" icon={CheckCircle2}>
+                          Pronto
+                        </Pill>
                       ) : (
-                        <Pill tone="muted" icon={KeyRound}>Pendente</Pill>
+                        <Pill tone="muted" icon={KeyRound}>
+                          Pendente
+                        </Pill>
                       )}
                     </td>
                     <td className="pr-3">
                       {(routeNamesByCollaborator.get(c.id) ?? []).length ? (
                         <ul className="min-w-48 space-y-1 py-1">
                           {(routeNamesByCollaborator.get(c.id) ?? []).map((name, index) => (
-                            <li key={`${index}-${name}`} className="break-words text-xs leading-relaxed">
+                            <li
+                              key={`${index}-${name}`}
+                              className="break-words text-xs leading-relaxed"
+                            >
                               {name}
                             </li>
                           ))}
@@ -391,7 +406,8 @@ function Page() {
           <DialogHeader>
             <DialogTitle>{form?.id ? "Editar colaborador" : "Novo colaborador"}</DialogTitle>
             <DialogDescription>
-              A matrícula é gerada automaticamente ao salvar. Colaboradores ativos recebem acesso móvel; inativos não podem entrar.
+              A matrícula é gerada automaticamente ao salvar. Colaboradores ativos recebem acesso
+              móvel; inativos não podem entrar.
             </DialogDescription>
           </DialogHeader>
           {form && (
@@ -411,7 +427,8 @@ function Page() {
                 </Field>
               ) : (
                 <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
-                  A matrícula será gerada automaticamente no padrão OP-WXYZ, com o primeiro dígito de 1 a 9.
+                  A matrícula será gerada automaticamente no padrão OP-WXYZ, com o primeiro dígito
+                  de 1 a 9.
                 </p>
               )}
               <Field label="Telefone de contato (opcional)" id="f-tel" error={errors.phone}>

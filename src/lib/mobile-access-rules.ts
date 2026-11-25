@@ -5,7 +5,10 @@ export const mobileRegistrationSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^OP-[1-9]\d{3}$/, "A matrícula deve seguir OP-WXYZ: hífen e quatro dígitos, com W entre 1 e 9.");
+  .regex(
+    /^OP-[1-9]\d{3}$/,
+    "A matrícula deve seguir OP-WXYZ: hífen e quatro dígitos, com W entre 1 e 9.",
+  );
 export const collaboratorIdSchema = z
   .string()
   .min(1)
@@ -15,7 +18,10 @@ export const mobileAccessInputSchema = z.object({ collaboratorId: collaboratorId
 export const mobilePasswordInputSchema = z
   .object({
     collaboratorId: collaboratorIdSchema,
-    password: z.string().min(8, "Use ao menos 8 caracteres.").max(128, "Use no máximo 128 caracteres."),
+    password: z
+      .string()
+      .min(8, "Use ao menos 8 caracteres.")
+      .max(128, "Use no máximo 128 caracteres."),
   })
   .strict();
 export const collaboratorInputSchema = z

@@ -8,12 +8,52 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
     return await next();
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    const kind = message.startsWith("SERVICE_UNAVAILABLE:") ? "SERVICE_UNAVAILABLE" : message.startsWith("AUTHORIZATION:") ? "AUTHORIZATION" : message.startsWith("AUTHENTICATION:") || message.startsWith("Unauthorized") ? "AUTHENTICATION" : error instanceof Error && error.name === "ZodError" ? "VALIDATION" : "INTERNAL";
-    const status = kind === "SERVICE_UNAVAILABLE" ? 503 : kind === "AUTHORIZATION" ? 403 : kind === "AUTHENTICATION" ? 401 : kind === "VALIDATION" ? 400 : 500;
+    const kind = message.startsWith("SERVICE_UNAVAILABLE:")
+      ? "SERVICE_UNAVAILABLE"
+      : message.startsWith("AUTHORIZATION:")
+        ? "AUTHORIZATION"
+        : message.startsWith("AUTHENTICATION:") || message.startsWith("Unauthorized")
+          ? "AUTHENTICATION"
+          : error instanceof Error && error.name === "ZodError"
+            ? "VALIDATION"
+            : "INTERNAL";
+    const status =
+      kind === "SERVICE_UNAVAILABLE"
+        ? 503
+        : kind === "AUTHORIZATION"
+          ? 403
+          : kind === "AUTHENTICATION"
+            ? 401
+            : kind === "VALIDATION"
+              ? 400
+              : 500;
     if (error != null && typeof error === "object" && "statusCode" in error) {
       throw error;
     }
-    if (status < 500 || status === 503) return Response.json({ ok: false, error: { code: kind, message: kind === "VALIDATION" ? "Confira os dados informados." : kind === "AUTHENTICATION" ? "Entre novamente para continuar." : kind === "SERVICE_UNAVAILABLE" ? "Não foi possível verificar sua sessão agora. Tente novamente." : "Acesso não autorizado." } }, { status, headers: { "cache-control": "no-store", ...(status === 503 ? { "retry-after": "3" } : {}) } });
+    if (status < 500 || status === 503)
+      return Response.json(
+        {
+          ok: false,
+          error: {
+            code: kind,
+            message:
+              kind === "VALIDATION"
+                ? "Confira os dados informados."
+                : kind === "AUTHENTICATION"
+                  ? "Entre novamente para continuar."
+                  : kind === "SERVICE_UNAVAILABLE"
+                    ? "Não foi possível verificar sua sessão agora. Tente novamente."
+                    : "Acesso não autorizado.",
+          },
+        },
+        {
+          status,
+          headers: {
+            "cache-control": "no-store",
+            ...(status === 503 ? { "retry-after": "3" } : {}),
+          },
+        },
+      );
     console.error("Application request failed", { code: kind });
     return new Response(renderErrorPage(), {
       status: 500,

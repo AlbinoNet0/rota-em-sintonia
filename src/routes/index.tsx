@@ -10,9 +10,16 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Acesso — Sistema de Gerenciamento de Rotas" },
-      { name: "description", content: "Entrada única do Sistema de Gerenciamento de Rotas: entre com sua conta para continuar." },
+      {
+        name: "description",
+        content:
+          "Entrada única do Sistema de Gerenciamento de Rotas: entre com sua conta para continuar.",
+      },
       { property: "og:title", content: "Sistema de Gerenciamento de Rotas — Acesso" },
-      { property: "og:description", content: "Entre com sua conta para acessar a administração ou a operação de rotas." },
+      {
+        property: "og:description",
+        content: "Entre com sua conta para acessar a administração ou a operação de rotas.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -29,5 +36,12 @@ export const Route = createFileRoute("/")({
 });
 
 function Checking() {
-  return <main className="grid min-h-screen place-items-center"><p role="status" className="flex gap-2 text-muted-foreground"><LoaderCircle className="animate-spin" />Verificando acesso…</p></main>;
+  return (
+    <main className="grid min-h-screen place-items-center">
+      <p role="status" className="flex gap-2 text-muted-foreground">
+        <LoaderCircle className="animate-spin" />
+        Verificando acesso…
+      </p>
+    </main>
+  );
 }

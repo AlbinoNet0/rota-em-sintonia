@@ -61,7 +61,6 @@ export async function verifyBrowserUser(
 export const TEMPORARY_AUTH_MESSAGE =
   "Não foi possível verificar sua sessão agora. Confira a conexão e tente novamente. Sua conta não foi desconectada.";
 
-
 /**
  * Navigation-only microcache. Every successful entry was verified by the
  * Auth server; protected data and mutations STILL require server authorization.

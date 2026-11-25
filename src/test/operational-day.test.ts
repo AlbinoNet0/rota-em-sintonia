@@ -60,7 +60,11 @@ describe("virada do dia da Visão geral para Relatórios", () => {
   });
 
   it("inclui cancelamentos sem início no histórico usando a data agendada", () => {
-    const cancellation = { scheduledFor: monday, finishedAt: "2026-11-09T16:30:00Z", status: "incompleta" } as Route;
+    const cancellation = {
+      scheduledFor: monday,
+      finishedAt: "2026-11-09T16:30:00Z",
+      status: "incompleta",
+    } as Route;
     expect(routeOperationalDay(cancellation)).toBe(monday);
     expect(isHistoricalRoute(cancellation, tuesday)).toBe(true);
   });

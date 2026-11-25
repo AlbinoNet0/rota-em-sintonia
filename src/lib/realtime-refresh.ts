@@ -15,12 +15,15 @@ export function createRateLimitedRefresh(
     notify() {
       if (closed || pending !== null) return;
       const cooldown = lastRun === null ? 0 : Math.max(0, lastRun + minIntervalMs - Date.now());
-      pending = setTimeout(() => {
-        pending = null;
-        if (closed) return;
-        lastRun = Date.now();
-        refresh();
-      }, Math.max(coalesceMs, cooldown));
+      pending = setTimeout(
+        () => {
+          pending = null;
+          if (closed) return;
+          lastRun = Date.now();
+          refresh();
+        },
+        Math.max(coalesceMs, cooldown),
+      );
     },
     dispose() {
       closed = true;

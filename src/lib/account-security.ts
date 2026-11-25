@@ -24,13 +24,17 @@ export const requireSecondFactor = createMiddleware({ type: "function" })
   .middleware([requireVerifiedAccount])
   .server(async ({ context, next }) => {
     const { data, error } = await context.supabase.rpc("account_mfa_satisfied");
-    if (error || !data) throw new Error("AUTHORIZATION: Confirme o código de segurança para continuar.");
+    if (error || !data)
+      throw new Error("AUTHORIZATION: Confirme o código de segurança para continuar.");
     return next();
   });
 export const requireAdministrator = createMiddleware({ type: "function" })
   .middleware([requireSecondFactor])
   .server(async ({ context, next }) => {
-    const { data, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const { data, error } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
     if (error || !data) throw new Error("AUTHORIZATION: Acesso administrativo não autorizado.");
     return next();
   });
