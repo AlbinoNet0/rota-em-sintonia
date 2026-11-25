@@ -20,9 +20,9 @@ const INVALID_SESSION_CODES = new Set([
 export function classifyAuthFailure(error: unknown): AuthFailureKind {
   if (typeof error !== "object" || error === null) return "temporarily_unavailable";
   const record = error as Record<string, unknown>;
-  const status = typeof record.status === "number" ? record.status : undefined;
-  const code = typeof record.code === "string" ? record.code.toLowerCase() : "";
-  const name = typeof record.name === "string" ? record.name : "";
+  const status = typeof record["status"] === "number" ? record["status"] : undefined;
+  const code = typeof record["code"] === "string" ? record["code"].toLowerCase() : "";
+  const name = typeof record["name"] === "string" ? record["name"] : "";
 
   if (status === 401 || status === 403 || INVALID_SESSION_CODES.has(code)) {
     return "unauthenticated";
@@ -60,7 +60,6 @@ export async function verifyBrowserUser(
 
 export const TEMPORARY_AUTH_MESSAGE =
   "Não foi possível verificar sua sessão agora. Confira a conexão e tente novamente. Sua conta não foi desconectada.";
-
 
 /**
  * Navigation-only microcache. Every successful entry was verified by the

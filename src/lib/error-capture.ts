@@ -1,6 +1,3 @@
-                                                                             
-                                                                       
-
 let lastCapturedError: { error: unknown; at: number } | undefined;
 const TTL_MS = 5_000;
 
@@ -8,10 +5,6 @@ function record(error: unknown) {
   lastCapturedError = { error, at: Date.now() };
 }
 
-                                                                                       
-                                                                                     
-                                                                                   
-                                            
 const CAUSE_DEPTH_LIMIT = 5;
 const DESCRIPTION_LENGTH_LIMIT = 8_000;
 
@@ -49,9 +42,6 @@ function isErrorLike(value: unknown): value is Error {
   return value instanceof Error;
 }
 
-                                                                             
-                                                                           
-                                                                           
 const originalConsoleError = console.error.bind(console);
 console.error = (...args: unknown[]) => {
   const expanded = args.map((arg) => {

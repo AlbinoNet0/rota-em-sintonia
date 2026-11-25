@@ -6,7 +6,12 @@ import { mapOperations, operationErrorMessage } from "./operations-mapping";
 import { routeCodeInput } from "./route-identifiers";
 import type { OpEvent } from "./store";
 
-const id = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
+const id = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/);
 const pointSchema = z.object({
   id,
   name: z.string().trim().min(1).max(120),
@@ -30,7 +35,10 @@ export const routeScheduleInputSchema = z.object({
   active: z.boolean(),
   weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7),
   startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  endsOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
   scheduledTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
 });
 export const assignInputSchema = z.object({
@@ -40,7 +48,11 @@ export const assignInputSchema = z.object({
 });
 export const vehicleInputSchema = z.object({
   id: id.optional(),
-  plate: z.string().trim().toUpperCase().regex(/^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/, "Placa inválida"),
+  plate: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/, "Placa inválida"),
   model: z.string().trim().min(1).max(80),
   capacity: z.string().trim().max(40),
   status: z.enum(["disponivel", "em_uso", "manutencao", "inativo"]),
@@ -59,7 +71,10 @@ export const changeInputSchema = z.object({
  */
 async function allPages<T>(
   first: { data: T[] | null; error: { message: string } | null },
-  loadPage: (from: number, to: number) => Promise<{ data: T[] | null; error: { message: string } | null }>,
+  loadPage: (
+    from: number,
+    to: number,
+  ) => Promise<{ data: T[] | null; error: { message: string } | null }>,
 ): Promise<T[]> {
   if (first.error) throw new Error("INTERNAL: Não foi possível consultar os dados operacionais.");
   const size = 1000;
@@ -67,7 +82,10 @@ async function allPages<T>(
   if (collected.length < size) return collected;
   for (let offset = size; ; offset += size) {
     const next = await loadPage(offset, offset + size - 1);
-    if (next.error) throw new Error("INTERNAL: Não foi possível consultar todas as páginas de dados operacionais.");
+    if (next.error)
+      throw new Error(
+        "INTERNAL: Não foi possível consultar todas as páginas de dados operacionais.",
+      );
     const rows = next.data ?? [];
     collected.push(...rows);
     if (rows.length < size) break;
@@ -83,35 +101,85 @@ export const loadOperations = createServerFn({ method: "GET" })
     const [c, v, r, p, e, ch, schedules, subrouteDefs] = await Promise.all([
       s.from("collaborators").select("id,name,matricula,phone,status").order("name"),
       s.from("vehicles").select("id,plate,model,capacity,status,archived_at").order("plate"),
-      s.from("routes").select("id,display_number,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at,route_group_id,subroute_id,schedule_id").order("display_number").order("id"),
-      s.from("route_points").select("id,route_id,route_version,position,name,address,lat,lng").order("route_id").order("route_version").order("position").order("id"),
+      s
+        .from("routes")
+        .select(
+          "id,display_number,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at,route_group_id,subroute_id,schedule_id",
+        )
+        .order("display_number")
+        .order("id"),
+      s
+        .from("route_points")
+        .select("id,route_id,route_version,position,name,address,lat,lng")
+        .order("route_id")
+        .order("route_version")
+        .order("position")
+        .order("id"),
       s
         .from("route_events")
         .select(
           "id,route_id,collaborator_id,event_type,point_id,note,category,lat,lng,accuracy,occurred_at,received_at",
         )
         .neq("event_type", "localizacao")
-        .order("occurred_at").order("id"),
-      s.from("route_changes").select("id,route_id,description,new_points,status,expires_at,created_at,responded_at").order("created_at"),
-      s.from("route_schedules").select("id,route_id,weekdays,starts_on,ends_on,scheduled_time,time_zone,active"),
+        .order("occurred_at")
+        .order("id"),
+      s
+        .from("route_changes")
+        .select("id,route_id,description,new_points,status,expires_at,created_at,responded_at")
+        .order("created_at"),
+      s
+        .from("route_schedules")
+        .select("id,route_id,weekdays,starts_on,ends_on,scheduled_time,time_zone,active"),
       s.from("route_subroutes").select("id,code"),
     ]);
-    const err = c.error || v.error || r.error || p.error || e.error || ch.error || schedules.error || subrouteDefs.error;
+    const err =
+      c.error ||
+      v.error ||
+      r.error ||
+      p.error ||
+      e.error ||
+      ch.error ||
+      schedules.error ||
+      subrouteDefs.error;
     if (err) throw new Error("INTERNAL: Não foi possível consultar a base operacional.");
     const [routeRows, pointRows, eventRows] = await Promise.all([
-      allPages(r, async (from, to) =>
-        await s.from("routes")
-          .select("id,display_number,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at,route_group_id,subroute_id,schedule_id")
-          .order("display_number").order("id").range(from, to)),
-      allPages(p, async (from, to) =>
-        await s.from("route_points")
-          .select("id,route_id,route_version,position,name,address,lat,lng")
-          .order("route_id").order("route_version").order("position").order("id").range(from, to)),
-      allPages(e, async (from, to) =>
-        await s.from("route_events")
-          .select("id,route_id,collaborator_id,event_type,point_id,note,category,lat,lng,accuracy,occurred_at,received_at")
-          .neq("event_type", "localizacao")
-          .order("occurred_at").order("id").range(from, to)),
+      allPages(
+        r,
+        async (from, to) =>
+          await s
+            .from("routes")
+            .select(
+              "id,display_number,code,name,status,collaborator_id,vehicle_id,version,started_at,finished_at,scheduled_for,scheduled_at,archived_at,route_group_id,subroute_id,schedule_id",
+            )
+            .order("display_number")
+            .order("id")
+            .range(from, to),
+      ),
+      allPages(
+        p,
+        async (from, to) =>
+          await s
+            .from("route_points")
+            .select("id,route_id,route_version,position,name,address,lat,lng")
+            .order("route_id")
+            .order("route_version")
+            .order("position")
+            .order("id")
+            .range(from, to),
+      ),
+      allPages(
+        e,
+        async (from, to) =>
+          await s
+            .from("route_events")
+            .select(
+              "id,route_id,collaborator_id,event_type,point_id,note,category,lat,lng,accuracy,occurred_at,received_at",
+            )
+            .neq("event_type", "localizacao")
+            .order("occurred_at")
+            .order("id")
+            .range(from, to),
+      ),
     ]);
     return mapOperations({
       collaborators: c.data ?? [],
@@ -139,17 +207,13 @@ export const loadRouteTrack = createServerFn({ method: "GET" })
       .eq("id", data.routeId)
       .maybeSingle();
     if (routeError || !route) {
-      throw new Error(
-        "INTERNAL: Não foi possível consultar a execução da rota.",
-      );
+      throw new Error("INTERNAL: Não foi possível consultar a execução da rota.");
     }
     if (route.status !== "finalizada" || !route.started_at || !route.finished_at) return [];
 
     const duration = Date.parse(route.finished_at) - Date.parse(route.started_at);
     const durationIsInvalid =
-      !Number.isFinite(duration) ||
-      duration < 0 ||
-      duration > routeTrackMaximumDurationMs;
+      !Number.isFinite(duration) || duration < 0 || duration > routeTrackMaximumDurationMs;
     if (durationIsInvalid) return [];
 
     const events: OpEvent[] = [];
@@ -241,7 +305,6 @@ export const assignRoute = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-
 export const setRouteArchived = createServerFn({ method: "POST" })
   .middleware([requireAdministrator])
   .inputValidator((input: unknown) => z.object({ routeId: id, archived: z.boolean() }).parse(input))
@@ -256,7 +319,9 @@ export const setRouteArchived = createServerFn({ method: "POST" })
 
 export const setVehicleArchived = createServerFn({ method: "POST" })
   .middleware([requireAdministrator])
-  .inputValidator((input: unknown) => z.object({ vehicleId: id, archived: z.boolean() }).parse(input))
+  .inputValidator((input: unknown) =>
+    z.object({ vehicleId: id, archived: z.boolean() }).parse(input),
+  )
   .handler(async ({ context, data }) => {
     const { error } = await context.supabase.rpc("admin_set_vehicle_archived", {
       _vehicle_id: data.vehicleId,
@@ -271,12 +336,28 @@ export const saveVehicle = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => vehicleInputSchema.parse(input))
   .handler(async ({ context, data }) => {
     const plate = data.plate.replace("-", "");
-    const row = { plate, model: data.model, capacity: data.capacity, status: data.status, updated_at: new Date().toISOString() };
+    const row = {
+      plate,
+      model: data.model,
+      capacity: data.capacity,
+      status: data.status,
+      updated_at: new Date().toISOString(),
+    };
     const result = data.id
       ? await context.supabase.from("vehicles").update(row).eq("id", data.id).select("id").single()
-      : await context.supabase.from("vehicles").insert({ id: "v" + crypto.randomUUID().replace(/-/g, ""), ...row }).select("id").single();
+      : await context.supabase
+          .from("vehicles")
+          .insert({ id: "v" + crypto.randomUUID().replace(/-/g, ""), ...row })
+          .select("id")
+          .single();
     if (result.error)
-      return { ok: false as const, message: result.error.code === "23505" ? "Placa já cadastrada." : "Não foi possível salvar o veículo." };
+      return {
+        ok: false as const,
+        message:
+          result.error.code === "23505"
+            ? "Placa já cadastrada."
+            : "Não foi possível salvar o veículo.",
+      };
     return { ok: true as const };
   });
 
@@ -285,22 +366,43 @@ export const createRouteChange = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => changeInputSchema.parse(input))
   .handler(async ({ context, data }) => {
     const s = context.supabase;
-    const { data: route, error } = await s.from("routes").select("id,status,version,archived_at").eq("id", data.routeId).single();
+    const { data: route, error } = await s
+      .from("routes")
+      .select("id,status,version,archived_at")
+      .eq("id", data.routeId)
+      .single();
     if (error || !route) return { ok: false as const, message: "Rota não encontrada." };
-    if (route.archived_at) return { ok: false as const, message: "Esta rota está arquivada. Restaure-a antes de solicitar alterações." };
-    if (route.status !== "em_andamento") return { ok: false as const, message: "Somente rotas em andamento recebem solicitações de alteração." };
-    const open = await s.from("route_changes").select("id").eq("route_id", route.id).in("status", ["pendente", "recebida"]);
-    if (open.error) return { ok: false as const, message: "Não foi possível verificar solicitações abertas." };
-    if (open.data.length) return { ok: false as const, message: "Já existe uma solicitação aguardando o aplicativo." };
+    if (route.archived_at)
+      return {
+        ok: false as const,
+        message: "Esta rota está arquivada. Restaure-a antes de solicitar alterações.",
+      };
+    if (route.status !== "em_andamento")
+      return {
+        ok: false as const,
+        message: "Somente rotas em andamento recebem solicitações de alteração.",
+      };
+    const open = await s
+      .from("route_changes")
+      .select("id")
+      .eq("route_id", route.id)
+      .in("status", ["pendente", "recebida"]);
+    if (open.error)
+      return { ok: false as const, message: "Não foi possível verificar solicitações abertas." };
+    if (open.data.length)
+      return { ok: false as const, message: "Já existe uma solicitação aguardando o aplicativo." };
     const inserted = await s.from("route_changes").insert({
       route_id: route.id,
       base_version: route.version,
       description: data.description,
       new_points: data.points.map(({ id, name, address }) => ({ id, name, address })),
-      expires_at: data.expiresInSeconds ? new Date(Date.now() + data.expiresInSeconds * 1000).toISOString() : null,
+      expires_at: data.expiresInSeconds
+        ? new Date(Date.now() + data.expiresInSeconds * 1000).toISOString()
+        : null,
       created_by: context.userId,
     });
-    if (inserted.error) return { ok: false as const, message: "Não foi possível registrar a solicitação." };
+    if (inserted.error)
+      return { ok: false as const, message: "Não foi possível registrar a solicitação." };
     return { ok: true as const };
   });
 
@@ -314,6 +416,7 @@ export const closeRouteChange = createServerFn({ method: "POST" })
       .eq("id", data.changeId)
       .in("status", ["pendente", "recebida"])
       .select("id");
-    if (result.error || !result.data.length) return { ok: false as const, message: "A solicitação já foi respondida ou encerrada." };
+    if (result.error || !result.data.length)
+      return { ok: false as const, message: "A solicitação já foi respondida ou encerrada." };
     return { ok: true as const };
   });

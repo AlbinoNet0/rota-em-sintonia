@@ -11,7 +11,8 @@ describe("Localização de unidades no mapa", () => {
 
   it("aceita uma instância google.maps.LatLng", () => {
     expect(validCoordinates({ lat: () => -2.55, lng: () => -44.29 })).toEqual({
-      lat: -2.55, lng: -44.29,
+      lat: -2.55,
+      lng: -44.29,
     });
   });
 

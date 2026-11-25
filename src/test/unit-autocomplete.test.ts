@@ -10,8 +10,14 @@ const units = [
 
 describe("Busca de unidades", () => {
   it("sugere por nome ignorando acentos e caixa", () => {
-    expect(findUnitSuggestions(units, "sao jose").map((unit) => unit.id)).toEqual(["u1", "u3", "u4"]);
-    expect(matchesUnitQuery({id:"u1",name:"São José",address:"Rua das Flores"}, "SAO")).toBe(true);
+    expect(findUnitSuggestions(units, "sao jose").map((unit) => unit.id)).toEqual([
+      "u1",
+      "u3",
+      "u4",
+    ]);
+    expect(matchesUnitQuery({ id: "u1", name: "São José", address: "Rua das Flores" }, "SAO")).toBe(
+      true,
+    );
   });
 
   it("sugere também pelo endereço", () => {

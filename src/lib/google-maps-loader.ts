@@ -10,7 +10,8 @@ type BrowserMaps = Window & {
 let pending: Promise<MapsNamespace> | null = null;
 
 export function loadGoogleMaps(apiKey: string): Promise<MapsNamespace> {
-  if (typeof window === "undefined") return Promise.reject(new Error("Google Maps disponível apenas no navegador."));
+  if (typeof window === "undefined")
+    return Promise.reject(new Error("Google Maps disponível apenas no navegador."));
   const browser = window as BrowserMaps;
   if (browser.google?.maps?.importLibrary) return Promise.resolve(browser.google.maps);
   if (pending) return pending;

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatPhone, formatPlate, formatRegistration, isValidPhone, isValidPlate, normalizePlate } from "@/lib/registration-rules";
+import {
+  formatPhone,
+  formatPlate,
+  formatRegistration,
+  isValidPhone,
+  isValidPlate,
+  normalizePlate,
+} from "@/lib/registration-rules";
 
 describe("Demonstration registration validation", () => {
   it("accepts old and Mercosul plates and canonicalizes duplicates", () => {

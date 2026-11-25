@@ -41,12 +41,13 @@ export const Route = createFileRoute("/_authenticated/admin/contas")({
       "Acessos",
       "Gerencie separadamente as contas administrativas e os acessos móveis dos colaboradores.",
     ),
-  loader: ({ context }) => context.queryClient.fetchQuery({
-    queryKey: ADMIN_ACCOUNTS_QUERY_KEY,
-    queryFn: () => listAccounts(),
-    staleTime: 15_000,
-    retry: 1,
-  }),
+  loader: ({ context }) =>
+    context.queryClient.fetchQuery({
+      queryKey: ADMIN_ACCOUNTS_QUERY_KEY,
+      queryFn: () => listAccounts(),
+      staleTime: 15_000,
+      retry: 1,
+    }),
   component: Accounts,
 });
 

@@ -7,16 +7,10 @@ import type { AppState } from "@/lib/store";
 export function overviewIndicators(
   state: Pick<AppState, "routes" | "collaborators" | "events" | "changes">,
 ) {
-  const knownEvents = state.events.filter(
-    (e) => e.sync === "enviado" || e.sync === "confirmado",
-  );
+  const knownEvents = state.events.filter((e) => e.sync === "enviado" || e.sync === "confirmado");
   const assignedOpenRoutes = new Set(
     state.routes
-      .filter(
-        (r) =>
-          r.collaboratorId &&
-          (r.status === "atribuida" || r.status === "em_andamento"),
-      )
+      .filter((r) => r.collaboratorId && (r.status === "atribuida" || r.status === "em_andamento"))
       .map((r) => r.collaboratorId),
   );
   const routesPending = new Set([

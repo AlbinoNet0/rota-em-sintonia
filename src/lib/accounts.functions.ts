@@ -112,7 +112,7 @@ export const displayNameSchema = z
   .trim()
   .min(2, "Use ao menos 2 caracteres.")
   .max(60, "Use no máximo 60 caracteres.")
-  .refine((v) => !/[\u0000-\u001f\u007f]/.test(v), "Nome inválido.");
+  .refine((v) => !/[\p{Cc}]/u.test(v), "Nome inválido.");
 export const inviteAdministrator = createServerFn({ method: "POST" })
   .middleware([requireAdministrator])
   .inputValidator((input: unknown) =>

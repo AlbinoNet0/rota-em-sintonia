@@ -14,23 +14,19 @@ export function splitDashboardRoutes(routes: readonly Route[]) {
   const active = routes
     .filter((route) => priority[route.status] < 4)
     .sort(
-      (a, b) =>
-        priority[a.status] - priority[b.status] ||
-        a.code.localeCompare(b.code, "pt-BR"),
+      (a, b) => priority[a.status] - priority[b.status] || a.code.localeCompare(b.code, "pt-BR"),
     );
 
   const history = routes
     .filter((route) => priority[route.status] >= 4)
     .sort(
       (a, b) =>
-        (b.finishedAt ?? b.startedAt ?? "").localeCompare(
-          a.finishedAt ?? a.startedAt ?? "",
-        ) || a.code.localeCompare(b.code, "pt-BR"),
+        (b.finishedAt ?? b.startedAt ?? "").localeCompare(a.finishedAt ?? a.startedAt ?? "") ||
+        a.code.localeCompare(b.code, "pt-BR"),
     );
 
   return { active, history };
 }
-
 
 // Uma rota-mãe tem apenas um card, independentemente das ocorrências agendadas.
 export type DashboardMotherRoute = Route & {
@@ -56,10 +52,13 @@ export function splitDashboardMotherRoutes(
   subroutes: readonly SubrouteDefinition[],
 ): { active: DashboardMotherRoute[]; history: DashboardMotherRoute[] } {
   const groupEntries: DashboardMotherRoute[] = mothers.map((mother) => {
-    const children = routes.filter((route) => route.routeGroupId === mother.id && !route.archivedAt);
-    const representative = [...children].sort((a, b) =>
-      priority[a.status] - priority[b.status] ||
-      (a.scheduledAt ?? "").localeCompare(b.scheduledAt ?? ""),
+    const children = routes.filter(
+      (route) => route.routeGroupId === mother.id && !route.archivedAt,
+    );
+    const representative = [...children].sort(
+      (a, b) =>
+        priority[a.status] - priority[b.status] ||
+        (a.scheduledAt ?? "").localeCompare(b.scheduledAt ?? ""),
     )[0];
     return {
       id: `mother:${mother.id}`,
@@ -86,9 +85,8 @@ export function splitDashboardMotherRoutes(
         Boolean(route.recurrence?.id && item.scheduleId === route.recurrence.id),
       );
       const members = [route, ...occurrences];
-      const representative = [...members].sort(
-        (a, b) => priority[a.status] - priority[b.status],
-      )[0] ?? route;
+      const representative =
+        [...members].sort((a, b) => priority[a.status] - priority[b.status])[0] ?? route;
       return {
         ...route,
         status: representative.status,
@@ -102,9 +100,12 @@ export function splitDashboardMotherRoutes(
     priority[a.status] - priority[b.status] || a.code.localeCompare(b.code, "pt-BR");
   return {
     active: entries.filter((route) => priority[route.status] < 4).sort(byPriority),
-    history: entries.filter((route) => priority[route.status] >= 4).sort(
-      (a, b) => (b.finishedAt ?? b.startedAt ?? "").localeCompare(a.finishedAt ?? a.startedAt ?? "") ||
-        a.code.localeCompare(b.code, "pt-BR"),
-    ),
+    history: entries
+      .filter((route) => priority[route.status] >= 4)
+      .sort(
+        (a, b) =>
+          (b.finishedAt ?? b.startedAt ?? "").localeCompare(a.finishedAt ?? a.startedAt ?? "") ||
+          a.code.localeCompare(b.code, "pt-BR"),
+      ),
   };
 }

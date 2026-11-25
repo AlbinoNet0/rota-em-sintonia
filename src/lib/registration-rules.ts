@@ -3,7 +3,8 @@ export function formatPlate(value: string): string {
   const plate = normalizePlate(value).slice(0, 7);
   return plate.length > 3 ? `${plate.slice(0, 3)}-${plate.slice(3)}` : plate;
 }
-export const isValidPlate = (value: string) => /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(normalizePlate(value));
+export const isValidPlate = (value: string) =>
+  /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(normalizePlate(value));
 export function formatPhone(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
   if (!digits) return "";
@@ -12,7 +13,8 @@ export function formatPhone(value: string): string {
   const split = digits.length > 10 ? 5 : 4;
   return `(${digits.slice(0, 2)}) ${local.slice(0, split)}${local.length > split ? `-${local.slice(split)}` : ""}`;
 }
-export const isValidPhone = (value: string) => !value.trim() || /^\d{10,11}$/.test(value.replace(/\D/g, ""));
+export const isValidPhone = (value: string) =>
+  !value.trim() || /^\d{10,11}$/.test(value.replace(/\D/g, ""));
 export function formatRegistration(value: string): string {
   const clean = value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   const prefix = clean.slice(0, 2).replace(/[^A-Z]/g, "");

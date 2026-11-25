@@ -4,14 +4,17 @@ import { LocationMapPicker } from "@/components/location-map-picker";
 import { loadGoogleMaps } from "@/lib/google-maps-loader";
 import { validCoordinates, type Coordinates } from "@/lib/google-map-values";
 
-const apiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() ?? "";
-const mapId = (import.meta.env.VITE_GOOGLE_MAPS_MAP_ID as string | undefined)?.trim();
+const apiKey = (import.meta.env["VITE_GOOGLE_MAPS_API_KEY"] as string | undefined)?.trim() ?? "";
+const mapId = (import.meta.env["VITE_GOOGLE_MAPS_MAP_ID"] as string | undefined)?.trim();
 const initialCenter: Coordinates = { lat: -2.55, lng: -44.29 };
 
 type GoogleMap = {
   setCenter: (position: Coordinates) => void;
   setZoom: (zoom: number) => void;
-  addListener: (name: string, callback: (event: { latLng?: unknown }) => void) => { remove: () => void };
+  addListener: (
+    name: string,
+    callback: (event: { latLng?: unknown }) => void,
+  ) => { remove: () => void };
 };
 type AdvancedMarker = HTMLElement & {
   position?: unknown;
@@ -109,10 +112,12 @@ export function UnitLocationSearchMap({ lat, lng, address, onSelect, onPlaceSele
           const position = validCoordinates(currentMarker.position);
           if (position) onSelectRef.current(position);
         });
-        listeners.push(map.addListener("click", (event) => {
-          const position = validCoordinates(event.latLng);
-          if (position) mark(position);
-        }));
+        listeners.push(
+          map.addListener("click", (event) => {
+            const position = validCoordinates(event.latLng);
+            if (position) mark(position);
+          }),
+        );
 
         autocomplete = new PlaceAutocompleteElement();
         autocomplete.includedRegionCodes = ["br"];
@@ -130,7 +135,9 @@ export function UnitLocationSearchMap({ lat, lng, address, onSelect, onPlaceSele
             if (cancelled) return;
             const position = validCoordinates(place.location);
             if (!position) {
-              setFailure("O Google não informou coordenadas. Você pode selecionar o ponto manualmente.");
+              setFailure(
+                "O Google não informou coordenadas. Você pode selecionar o ponto manualmente.",
+              );
               return;
             }
             setFailure("");
@@ -142,13 +149,17 @@ export function UnitLocationSearchMap({ lat, lng, address, onSelect, onPlaceSele
               ...(place.formattedAddress ? { address: place.formattedAddress } : {}),
             });
           } catch {
-            if (!cancelled) setFailure("Não foi possível obter o endereço. Tente outra sugestão ou ajuste manualmente.");
+            if (!cancelled)
+              setFailure(
+                "Não foi possível obter o endereço. Tente outra sugestão ou ajuste manualmente.",
+              );
           }
         });
         searchNode.current.appendChild(autocomplete);
         if (!cancelled) setReady(true);
       } catch {
-        if (!cancelled) setFailure("Falha ao carregar o Google Maps. O mapa manual continua disponível.");
+        if (!cancelled)
+          setFailure("Falha ao carregar o Google Maps. O mapa manual continua disponível.");
       }
     }
 
@@ -161,7 +172,6 @@ export function UnitLocationSearchMap({ lat, lng, address, onSelect, onPlaceSele
       if (autocomplete) autocomplete.remove();
     };
     // O mapa não é recriado ao digitar nos campos; os callbacks e coordenadas são atualizados via refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -194,15 +204,25 @@ export function UnitLocationSearchMap({ lat, lng, address, onSelect, onPlaceSele
       </div>
       <p className="flex items-start gap-2 text-xs text-muted-foreground">
         <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        Escolha uma sugestão para localizar o ponto. Depois arraste o marcador ou clique no mapa para corrigir.
+        Escolha uma sugestão para localizar o ponto. Depois arraste o marcador ou clique no mapa
+        para corrigir.
       </p>
-      <div ref={mapNode}
+      <div
+        ref={mapNode}
         className="h-80 w-full overflow-hidden rounded-lg border-2 border-black bg-muted"
         role="group"
         aria-label="Google Maps interativo: arraste o marcador ou clique para marcar a unidade"
       />
-      {failure && <p role="alert" className="text-sm text-danger">{failure}</p>}
-      {!ready && <p role="status" className="text-sm text-muted-foreground">Carregando Google Maps…</p>}
+      {failure && (
+        <p role="alert" className="text-sm text-danger">
+          {failure}
+        </p>
+      )}
+      {!ready && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Carregando Google Maps…
+        </p>
+      )}
     </div>
   );
 }

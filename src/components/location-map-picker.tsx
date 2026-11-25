@@ -33,19 +33,33 @@ function fromWorld({ x, y }: WorldPoint, zoom: number): Coordinates {
   const longitude = (x / scale) * 360 - 180;
   return {
     lat: (180 / Math.PI) * Math.atan(Math.sinh(n)),
-    lng: ((longitude + 180) % 360 + 360) % 360 - 180,
+    lng: ((((longitude + 180) % 360) + 360) % 360) - 180,
   };
 }
 
-export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number | undefined; lng?: number | undefined; onSelect: (coordinates: Coordinates) => void }) {
-  const [center, setCenter] = useState<Coordinates>(() => lat != null && lng != null ? { lat, lng } : lastMapView.center);
+export function LocationMapPicker({
+  lat,
+  lng,
+  onSelect,
+}: {
+  lat?: number | undefined;
+  lng?: number | undefined;
+  onSelect: (coordinates: Coordinates) => void;
+}) {
+  const [center, setCenter] = useState<Coordinates>(() =>
+    lat != null && lng != null ? { lat, lng } : lastMapView.center,
+  );
   const [zoom, setZoom] = useState(lat != null && lng != null ? 15 : lastMapView.zoom);
   const [size, setSize] = useState({ width: 640, height: 300 });
   const viewportRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ pointerId: number; x: number; y: number; world: WorldPoint } | null>(null);
+  const dragRef = useRef<{ pointerId: number; x: number; y: number; world: WorldPoint } | null>(
+    null,
+  );
   const movedRef = useRef(false);
 
-  useEffect(() => { lastMapView = { center, zoom }; }, [center, zoom]);
+  useEffect(() => {
+    lastMapView = { center, zoom };
+  }, [center, zoom]);
 
   const centerWorld = toWorld(center, zoom);
   const tiles = useMemo<Tile[]>(() => {
@@ -76,7 +90,10 @@ export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number | undef
     if (!node) return;
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return;
-      setSize({ width: Math.max(entry.contentRect.width, 300), height: Math.max(entry.contentRect.height, 220) });
+      setSize({
+        width: Math.max(entry.contentRect.width, 300),
+        height: Math.max(entry.contentRect.height, 220),
+      });
     });
     observer.observe(node);
     setSize({ width: Math.max(node.clientWidth, 300), height: Math.max(node.clientHeight, 220) });
@@ -88,7 +105,12 @@ export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number | undef
     const node = viewportRef.current;
     if (!node) return;
     node.setPointerCapture(event.pointerId);
-    dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, world: toWorld(center, zoom) };
+    dragRef.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      world: toWorld(center, zoom),
+    };
     movedRef.current = false;
   };
 
@@ -98,12 +120,14 @@ export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number | undef
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 4) movedRef.current = true;
-    if (movedRef.current) setCenter(fromWorld({ x: drag.world.x - dx, y: drag.world.y - dy }, zoom));
+    if (movedRef.current)
+      setCenter(fromWorld({ x: drag.world.x - dx, y: drag.world.y - dy }, zoom));
   };
 
   const handlePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (dragRef.current?.pointerId === event.pointerId) {
-      if (viewportRef.current?.hasPointerCapture(event.pointerId)) viewportRef.current.releasePointerCapture(event.pointerId);
+      if (viewportRef.current?.hasPointerCapture(event.pointerId))
+        viewportRef.current.releasePointerCapture(event.pointerId);
       dragRef.current = null;
     }
   };
@@ -114,10 +138,13 @@ export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number | undef
       return;
     }
     const rect = event.currentTarget.getBoundingClientRect();
-    const point = fromWorld({
-      x: centerWorld.x + event.clientX - rect.left - size.width / 2,
-      y: centerWorld.y + event.clientY - rect.top - size.height / 2,
-    }, zoom);
+    const point = fromWorld(
+      {
+        x: centerWorld.x + event.clientX - rect.left - size.width / 2,
+        y: centerWorld.y + event.clientY - rect.top - size.height / 2,
+      },
+      zoom,
+    );
     onSelect({ lat: Number(point.lat.toFixed(7)), lng: Number(point.lng.toFixed(7)) });
   };
 
@@ -138,10 +165,7 @@ export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number | undef
       );
       const pointAtNewZoom = toWorld(pointAtCursor, nextZoom);
       setCenter(
-        fromWorld(
-          { x: pointAtNewZoom.x - offsetX, y: pointAtNewZoom.y - offsetY },
-          nextZoom,
-        ),
+        fromWorld({ x: pointAtNewZoom.x - offsetX, y: pointAtNewZoom.y - offsetY }, nextZoom),
       );
       setZoom(nextZoom);
     };
@@ -157,41 +181,106 @@ export function LocationMapPicker({ lat, lng, onSelect }: { lat?: number | undef
   const markerLeft = marker ? marker.x - centerWorld.x + size.width / 2 : 0;
   const markerTop = marker ? marker.y - centerWorld.y + size.height / 2 : 0;
 
-  return <div className="space-y-2">
-    <p className="text-xs text-muted-foreground">Arraste o mapa para navegar, use a roda para aproximar e clique no endereço exato. O mapa abre sobre o Brasil; as setas também movem o mapa.</p>
-    <div className="relative overflow-hidden rounded-lg border bg-muted">
-      <div className="absolute left-2 top-2 z-10 flex gap-1 rounded-md bg-background/95 p-1 shadow">
-        <Button type="button" size="icon" variant="outline" title="Aproximar" aria-label="Aproximar mapa" onClick={() => setZoom((value) => Math.min(18, value + 1))}><Plus className="h-4 w-4" /></Button>
-        <Button type="button" size="icon" variant="outline" title="Afastar" aria-label="Afastar mapa" onClick={() => setZoom((value) => Math.max(3, value - 1))}><Minus className="h-4 w-4" /></Button>
-        <Button type="button" size="icon" variant="outline" title="Centralizar no ponto selecionado" aria-label="Centralizar no ponto selecionado" disabled={lat == null || lng == null} onClick={() => { if (lat != null && lng != null) { setCenter({ lat, lng }); setZoom((value) => Math.max(15, value)); } }}><LocateFixed className="h-4 w-4" /></Button>
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">
+        Arraste o mapa para navegar, use a roda para aproximar e clique no endereço exato. O mapa
+        abre sobre o Brasil; as setas também movem o mapa.
+      </p>
+      <div className="relative overflow-hidden rounded-lg border bg-muted">
+        <div className="absolute left-2 top-2 z-10 flex gap-1 rounded-md bg-background/95 p-1 shadow">
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            title="Aproximar"
+            aria-label="Aproximar mapa"
+            onClick={() => setZoom((value) => Math.min(18, value + 1))}
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            title="Afastar"
+            aria-label="Afastar mapa"
+            onClick={() => setZoom((value) => Math.max(3, value - 1))}
+          >
+            <Minus className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            title="Centralizar no ponto selecionado"
+            aria-label="Centralizar no ponto selecionado"
+            disabled={lat == null || lng == null}
+            onClick={() => {
+              if (lat != null && lng != null) {
+                setCenter({ lat, lng });
+                setZoom((value) => Math.max(15, value));
+              }
+            }}
+          >
+            <LocateFixed className="h-4 w-4" />
+          </Button>
+        </div>
+        <div
+          ref={viewportRef}
+          className="relative h-72 w-full cursor-crosshair select-none touch-none overscroll-contain"
+          aria-label="Mapa interativo: arraste para mover, use mais e menos para aproximar, clique para marcar o ponto"
+          role="group"
+          tabIndex={0}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onClick={handleClick}
+          onKeyDown={(event) => {
+            const step = TILE_SIZE * 0.3;
+            if (event.key === "ArrowLeft") panBy(-step, 0);
+            else if (event.key === "ArrowRight") panBy(step, 0);
+            else if (event.key === "ArrowUp") panBy(0, -step);
+            else if (event.key === "ArrowDown") panBy(0, step);
+            else if (event.key === "+" || event.key === "=")
+              setZoom((value) => Math.min(18, value + 1));
+            else if (event.key === "-") setZoom((value) => Math.max(3, value - 1));
+            else return;
+            event.preventDefault();
+          }}
+        >
+          {tiles.map((tile) => (
+            <img
+              key={tile.key}
+              alt=""
+              draggable={false}
+              src={`https://tile.openstreetmap.org/${zoom}/${tile.x}/${tile.y}.png`}
+              className="pointer-events-none absolute h-64 w-64 max-w-none"
+              style={{ left: tile.left, top: tile.top }}
+            />
+          ))}
+          {marker &&
+            markerLeft >= -24 &&
+            markerLeft <= size.width + 24 &&
+            markerTop >= -36 &&
+            markerTop <= size.height + 24 && (
+              <MapPin
+                aria-hidden
+                className="pointer-events-none absolute z-[2] h-8 w-8 -translate-x-1/2 -translate-y-full fill-danger text-danger drop-shadow"
+                style={{ left: markerLeft, top: markerTop }}
+              />
+            )}
+        </div>
+        <a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noreferrer"
+          className="absolute bottom-1 right-1 z-10 rounded bg-background/90 px-1.5 py-0.5 text-[10px] text-foreground underline"
+        >
+          © OpenStreetMap contributors
+        </a>
       </div>
-      <div
-        ref={viewportRef}
-        className="relative h-72 w-full cursor-crosshair select-none touch-none overscroll-contain"
-        aria-label="Mapa interativo: arraste para mover, use mais e menos para aproximar, clique para marcar o ponto"
-        role="group"
-        tabIndex={0}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onClick={handleClick}
-        onKeyDown={(event) => {
-          const step = TILE_SIZE * 0.3;
-          if (event.key === "ArrowLeft") panBy(-step, 0);
-          else if (event.key === "ArrowRight") panBy(step, 0);
-          else if (event.key === "ArrowUp") panBy(0, -step);
-          else if (event.key === "ArrowDown") panBy(0, step);
-          else if (event.key === "+" || event.key === "=") setZoom((value) => Math.min(18, value + 1));
-          else if (event.key === "-") setZoom((value) => Math.max(3, value - 1));
-          else return;
-          event.preventDefault();
-        }}
-      >
-        {tiles.map((tile) => <img key={tile.key} alt="" draggable={false} src={`https://tile.openstreetmap.org/${zoom}/${tile.x}/${tile.y}.png`} className="pointer-events-none absolute h-64 w-64 max-w-none" style={{ left: tile.left, top: tile.top }} />)}
-        {marker && markerLeft >= -24 && markerLeft <= size.width + 24 && markerTop >= -36 && markerTop <= size.height + 24 && <MapPin aria-hidden className="pointer-events-none absolute z-[2] h-8 w-8 -translate-x-1/2 -translate-y-full fill-danger text-danger drop-shadow" style={{ left: markerLeft, top: markerTop }} />}
-      </div>
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="absolute bottom-1 right-1 z-10 rounded bg-background/90 px-1.5 py-0.5 text-[10px] text-foreground underline">© OpenStreetMap contributors</a>
     </div>
-  </div>;
+  );
 }

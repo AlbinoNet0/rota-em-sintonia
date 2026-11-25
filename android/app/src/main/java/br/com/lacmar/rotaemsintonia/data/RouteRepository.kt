@@ -8,6 +8,8 @@ import br.com.lacmar.rotaemsintonia.sync.SyncScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -24,7 +26,10 @@ class RouteRepository(
     private val api: SupabaseApi,
     private val sessionStore: EncryptedSessionStore,
 ) {
+    private val sessionMutex = Mutex()
+
     suspend fun login(matricula: String, password: String): LoginOutcome = withContext(Dispatchers.IO) {
+        sessionMutex.withLock {
         val session = api.signIn(matricula, password)
         val factor = api.verifiedTotpFactor(session)
         if (factor == null) {
@@ -35,14 +40,17 @@ class RouteRepository(
         } else {
             LoginOutcome.RequiresTotp(MfaPrompt(session, factor, api.beginTotpChallenge(session, factor)))
         }
+        }
     }
 
     suspend fun verifyMfa(prompt: MfaPrompt, code: String): AuthSession = withContext(Dispatchers.IO) {
+        sessionMutex.withLock {
         val verified = api.verifyTotp(prompt, code)
         requireActiveCollaborator(verified)
         sessionStore.save(verified)
         SyncScheduler.start(context)
         verified
+        }
     }
 
     private fun requireActiveCollaborator(session: AuthSession) {
@@ -52,6 +60,7 @@ class RouteRepository(
     }
 
     suspend fun signOut() = withContext(Dispatchers.IO) {
+        sessionMutex.withLock {
         val userId = sessionStore.read()?.userId
         val activeTracking = userId?.let { database.routeTrackingDao().getActive(it) }
         if (activeTracking != null) {
@@ -59,6 +68,7 @@ class RouteRepository(
         }
         sessionStore.clear()
         SyncScheduler.stop(context)
+        }
     }
 
     suspend fun cancelTodaySubroute(routeId: String, password: String, reason: String) = withContext(Dispatchers.IO) {
@@ -163,6 +173,12 @@ class RouteRepository(
         if (type in setOf("chegada_unidade", "saida_unidade") && location == null) {
             throw BackendException("LOCATION_PERMISSION_REQUIRED", 403, "A localização é necessária para marcar a chegada ou a saída.")
         }
+        if (type in setOf("chegada_unidade", "saida_unidade") || (type == "inicio" && isSubrouteExecution)) {
+            val point = database.pointDao().getForRoute(session.userId, routeId, route.version)
+                .firstOrNull { it.id == pointId }
+            val error = geofenceRejection(location, point?.lat, point?.lng)
+            if (error != null) throw BackendException(error, 422, geofenceMessage(error))
+        }
         if (type == "ocorrencia" && note.isNullOrBlank()) throw BackendException("EVENT_NOTE_REQUIRED", 400, "Descreva a ocorrência antes de registrar.")
         if (type == "finalizacao") {
             val routePoints = database.pointDao().getForRoute(session.userId, routeId, route.version)
@@ -229,9 +245,31 @@ class RouteRepository(
     }
 
     suspend fun syncNow(): SyncReport = withContext(Dispatchers.IO) {
+        sessionMutex.withLock {
+            var refreshed = false
+            while (true) {
+                try {
+                    return@withLock syncLocked()
+                } catch (error: BackendException) {
+                    if (error.statusCode != 401 || refreshed || error.diagnosticCode.startsWith("AUTH_REFRESH")) throw error
+                    val session = sessionStore.read() ?: throw error
+                    val renewed = api.refresh(session)
+                    if (renewed.userId != session.userId) throw BackendException("AUTH_SESSION_USER_MISMATCH", 401, "Entre novamente.")
+                    sessionStore.save(renewed)
+                    refreshed = true
+                }
+            }
+            @Suppress("UNREACHABLE_CODE")
+            error("Unreachable")
+        }
+    }
+
+    private suspend fun syncLocked(): SyncReport {
         var session = sessionStore.read() ?: throw BackendException("AUTH_SESSION_REQUIRED_FOR_SYNC", 401, "Entre novamente para sincronizar.")
         if (session.expiresAtEpochMs < System.currentTimeMillis() + 60_000L) {
-            session = api.refresh(session)
+            val renewed = api.refresh(session)
+            if (renewed.userId != session.userId) throw BackendException("AUTH_SESSION_USER_MISMATCH", 401, "Entre novamente.")
+            session = renewed
             sessionStore.save(session)
         }
 
@@ -247,7 +285,7 @@ class RouteRepository(
 
             batch.forEach { item -> item.setState(database, session.userId, "ENVIADO") }
             val results = api.pushEvents(session, batch.map { it.asOutboxEvent() }).associateBy { it.id }
-            val missingResult = batch.any { item -> results[item.id] == null }
+            val missingResult = batch.any { item -> results[item.id]?.status !in setOf("confirmado", "rejeitado") }
             batch.forEach { item ->
                 val result = results[item.id] ?: return@forEach
                 when (result.status) {
@@ -275,7 +313,7 @@ class RouteRepository(
             database.changeDao().saveAll(snapshot.changes)
             snapshot.confirmedEventIds.forEach { id -> database.outboxDao().setState(session.userId, id, "CONFIRMADO") }
         }
-        SyncReport(confirmed, rejected, snapshot.routes.size)
+        return SyncReport(confirmed, rejected, snapshot.routes.size)
     }
 
     suspend fun respondToChange(changeId: String, accept: Boolean) = withContext(Dispatchers.IO) {

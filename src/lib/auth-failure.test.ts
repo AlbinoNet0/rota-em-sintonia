@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@supabase/supabase-js";
-import { classifyAuthFailure, clearBrowserAuthNavigationCache, verifyBrowserUser, verifyBrowserUserForNavigation } from "./auth-failure";
+import {
+  classifyAuthFailure,
+  clearBrowserAuthNavigationCache,
+  verifyBrowserUser,
+  verifyBrowserUserForNavigation,
+} from "./auth-failure";
 
 const verifiedUser = { id: "test-user" } as User;
 
@@ -30,51 +35,65 @@ describe("classifyAuthFailure", () => {
 
 describe("verifyBrowserUser", () => {
   it("allows access only after a verified getUser result", async () => {
-    expect(await verifyBrowserUser(async () => ({
-      data: { user: verifiedUser },
-      error: null,
-    }))).toEqual({ kind: "authenticated", user: verifiedUser });
+    expect(
+      await verifyBrowserUser(async () => ({
+        data: { user: verifiedUser },
+        error: null,
+      })),
+    ).toEqual({ kind: "authenticated", user: verifiedUser });
   });
 
   it("routes truly missing sessions to login", async () => {
-    expect(await verifyBrowserUser(async () => ({
-      data: { user: null },
-      error: null,
-    }))).toEqual({ kind: "unauthenticated" });
+    expect(
+      await verifyBrowserUser(async () => ({
+        data: { user: null },
+        error: null,
+      })),
+    ).toEqual({ kind: "unauthenticated" });
   });
 
   it("routes invalid or revoked sessions to login", async () => {
-    expect(await verifyBrowserUser(async () => ({
-      data: { user: null },
-      error: { status: 401, code: "invalid_jwt" },
-    }))).toEqual({ kind: "unauthenticated" });
+    expect(
+      await verifyBrowserUser(async () => ({
+        data: { user: null },
+        error: { status: 401, code: "invalid_jwt" },
+      })),
+    ).toEqual({ kind: "unauthenticated" });
   });
 
   it("does not treat a network error as logout", async () => {
-    expect(await verifyBrowserUser(async () => ({
-      data: { user: null },
-      error: { name: "AuthRetryableFetchError", status: 0 },
-    }))).toEqual({ kind: "temporarily_unavailable" });
+    expect(
+      await verifyBrowserUser(async () => ({
+        data: { user: null },
+        error: { name: "AuthRetryableFetchError", status: 0 },
+      })),
+    ).toEqual({ kind: "temporarily_unavailable" });
   });
 
   it("does not treat server 5xx as logout", async () => {
-    expect(await verifyBrowserUser(async () => ({
-      data: { user: null },
-      error: { status: 503 },
-    }))).toEqual({ kind: "temporarily_unavailable" });
+    expect(
+      await verifyBrowserUser(async () => ({
+        data: { user: null },
+        error: { status: 503 },
+      })),
+    ).toEqual({ kind: "temporarily_unavailable" });
   });
 
   it("does not treat a thrown network exception as logout", async () => {
-    expect(await verifyBrowserUser(async () => {
-      throw new TypeError("Failed to fetch");
-    })).toEqual({ kind: "temporarily_unavailable" });
+    expect(
+      await verifyBrowserUser(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    ).toEqual({ kind: "temporarily_unavailable" });
   });
 
   it("never grants access if an error is returned alongside a user", async () => {
-    expect(await verifyBrowserUser(async () => ({
-      data: { user: verifiedUser },
-      error: { status: 503 },
-    }))).toEqual({ kind: "temporarily_unavailable" });
+    expect(
+      await verifyBrowserUser(async () => ({
+        data: { user: verifiedUser },
+        error: { status: 503 },
+      })),
+    ).toEqual({ kind: "temporarily_unavailable" });
   });
 });
 

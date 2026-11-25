@@ -180,7 +180,7 @@ export function AccessLogsPanel() {
                     ? "Sessão validada"
                     : "Serviço administrativo"}
               </p>
-              {typeof row.details.phase === "string" && (
+              {typeof row.details["phase"] === "string" && (
                 <p className="text-xs">
                   Etapa:{" "}
                   {(
@@ -191,7 +191,7 @@ export function AccessLogsPanel() {
                       authorization: "Autorização",
                       invite: "Convite",
                     } as Record<string, string>
-                  )[row.details.phase] ?? row.details.phase}
+                  )[row.details["phase"]] ?? row.details["phase"]}
                 </p>
               )}
             </div>

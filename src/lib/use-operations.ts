@@ -7,7 +7,13 @@ import { createRateLimitedRefresh } from "./realtime-refresh";
 import type { OperationsData } from "./operations-mapping";
 
 export const OPERATIONS_KEY = ["operations"] as const;
-const empty: OperationsData = { collaborators: [], vehicles: [], routes: [], events: [], changes: [] };
+const empty: OperationsData = {
+  collaborators: [],
+  vehicles: [],
+  routes: [],
+  events: [],
+  changes: [],
+};
 
 export function useOperations() {
   const fetchOps = useServerFn(loadOperations);
@@ -41,7 +47,9 @@ export function useOperationsRealtime() {
     });
     const channel = supabase.channel("admin-operations");
     for (const table of ["route_events", "routes", "route_changes"]) {
-      channel.on("postgres_changes", { event: "*", schema: "public", table }, () => refreshGate.notify());
+      channel.on("postgres_changes", { event: "*", schema: "public", table }, () =>
+        refreshGate.notify(),
+      );
     }
     channel.subscribe();
     return () => {
