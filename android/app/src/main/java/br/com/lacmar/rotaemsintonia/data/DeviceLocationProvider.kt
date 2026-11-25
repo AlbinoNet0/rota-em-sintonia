@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.RequiresApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -73,6 +74,8 @@ class DeviceLocationProvider(context: Context) {
         )
     }
 
+    // Only called by the API 30+ branch in capture(); API 26–29 use singleUpdate.
+    @RequiresApi(Build.VERSION_CODES.R)
     @SuppressLint("MissingPermission")
     private suspend fun currentLocation(manager: LocationManager, provider: String): Location =
         suspendCancellableCoroutine { continuation ->

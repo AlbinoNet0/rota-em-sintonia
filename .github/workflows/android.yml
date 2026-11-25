@@ -32,6 +32,23 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
+      - name: Exibir relatorio completo do Android Lint
+        if: always()
+        shell: bash
+        run: |
+          report=app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+          if [ -f "$report" ]; then cat "$report"; fi
+      - name: Preservar relatorios de validacao
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rota-em-sintonia-android-validation
+          path: |
+            android/app/build/reports/lint-results-debug.*
+            android/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+            android/app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn
+          retention-days: 14
       - name: Publicar APK como artifact
         uses: actions/upload-artifact@v4
         with:
